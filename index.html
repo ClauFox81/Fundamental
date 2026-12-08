@@ -1288,9 +1288,17 @@ function calcWeightTrend(weightLog) {
 // folicular/ovulatoria (fases de menor retención de agua) para no confundir
 // agua cíclica con grasa real — si no hay suficientes puntos en esas fases,
 // cae de vuelta a usar los extremos de la tendencia completa.
+// Ventana móvil: solo los últimos TDEE_WINDOW_DAYS días (contados desde el
+// último pesaje). Así pesajes viejos (ej. meses atrás, sin comidas
+// registradas en medio) no arrastran el cálculo, y el TDEE se va
+// actualizando solo a medida que cambias de fase o de actividad.
+const TDEE_WINDOW_DAYS = 28;
 async function calcRealTDEE(weightLog, profile) {
-  const trendAll = calcWeightTrend(weightLog).filter(e=>e.trend!==null);
-  if(trendAll.length<2) return null;
+  const trendFull = calcWeightTrend(weightLog).filter(e=>e.trend!==null);
+  if(trendFull.length<2) return null;
+  const lastDate = new Date(trendFull[trendFull.length-1].date);
+  const trendAll = trendFull.filter(e=>(lastDate - new Date(e.date))/86400000 <= TDEE_WINDOW_DAYS);
+  if(trendAll.length<2) return {insufficientDays:true, days:0};
 
   let usedPhaseFilter = false;
   let trend = trendAll;
