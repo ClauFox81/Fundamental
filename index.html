@@ -22450,18 +22450,117 @@ function App() {
     if(ok) console.log("Pending sync flushed:", keys.join(", "));
   };
 
+  // ── Respaldo del registro de comidas (tabla food_logs: una fila por día) ──
+  // Cada día se guarda en este celular como "log:AAAA-MM-DD"; aquí se sube a la
+  // nube para no perderlo (y para que el TDEE real tenga datos en otro celular).
+  // Si falla, el día queda marcado en fund_pending_food y se reintenta.
+  const FOOD_BACKUP_DAYS = 60;
+  const markFoodPending = (days) => {
+    try {
+      const cur = JSON.parse(localStorage.getItem("fund_pending_food")||"{}");
+      days.forEach(d=>{ cur[d] = 1; });
+      localStorage.setItem("fund_pending_food", JSON.stringify(cur));
+    } catch(e) {}
+  };
+  const postFoodLogs = async (user, rows) => {
+    if(!user?.token || !user?.userId || !rows.length) return false;
+    const doPost = (tok) => fetch(`${SUPABASE_URL}/rest/v1/food_logs?on_conflict=user_id,day`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${tok}`,
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify(rows),
+    });
+    try {
+      let res = await doPost(user.token);
+      if(res.status === 401) {
+        const newToken = await refreshSession();
+        if(newToken) res = await doPost(newToken);
+      }
+      if(!res.ok) { console.error("Food sync failed:", res.status, await res.text().catch(()=>"")); return false; }
+      return true;
+    } catch(e) { return false; }
+  };
+  const foodRow = (user, day, raw) => ({ user_id: user.userId, day, meals: raw, updated_at: new Date().toISOString() });
+  const syncFoodDay = async (user, day, meals) => {
+    const ok = await postFoodLogs(user, [foodRow(user, day, JSON.stringify(meals))]);
+    if(!ok) markFoodPending([day]);
+    return ok;
+  };
+  // Sube los días pendientes y, una vez al día, todos los días guardados de los
+  // últimos FOOD_BACKUP_DAYS (así se respalda también lo registrado antes de este cambio).
+  const flushFoodLogs = async (user) => {
+    if(!user?.token || !user?.userId) return;
+    let pending = {};
+    try { pending = JSON.parse(localStorage.getItem("fund_pending_food")||"{}"); } catch(e) {}
+    const days = new Set(Object.keys(pending));
+    const today = localDateStr();
+    let bulkDone = false;
+    try { bulkDone = localStorage.getItem("fund_food_bulk_day") === today; } catch(e) {}
+    if(!bulkDone) {
+      for(let i=0;i<FOOD_BACKUP_DAYS;i++){ const d=new Date(); d.setDate(d.getDate()-i); days.add(localDateStr(d)); }
+    }
+    const rows = [];
+    for(const day of days) {
+      const raw = await load("log:"+day);
+      if(raw) rows.push(foodRow(user, day, raw));
+    }
+    if(!rows.length) { try { localStorage.removeItem("fund_pending_food"); if(!bulkDone) localStorage.setItem("fund_food_bulk_day", today); } catch(e) {} return; }
+    const ok = await postFoodLogs(user, rows);
+    if(ok) {
+      try { localStorage.removeItem("fund_pending_food"); localStorage.setItem("fund_food_bulk_day", today); } catch(e) {}
+    }
+  };
+  // En un celular nuevo: trae de la nube los días que este celular no tiene.
+  // Nunca pisa un día que ya existe aquí.
+  const restoreFoodLogs = async (user) => {
+    if(!user?.token || !user?.userId) return;
+    const since = new Date(); since.setDate(since.getDate()-90);
+    const doFetch = (tok) => fetch(
+      `${SUPABASE_URL}/rest/v1/food_logs?user_id=eq.${user.userId}&day=gte.${localDateStr(since)}&select=day,meals`,
+      { headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${tok}` } }
+    );
+    try {
+      let res = await doFetch(user.token);
+      if(res.status===401 || res.status===403) {
+        const newTok = await refreshSession();
+        if(newTok) res = await doFetch(newTok);
+      }
+      if(!res.ok) return;
+      const rows = await res.json();
+      for(const r of (rows||[])) {
+        if(!r?.day || !r.meals) continue;
+        const local = await load("log:"+r.day);
+        if(local === null) await save("log:"+r.day, r.meals);
+      }
+    } catch(e) {}
+  };
+
   // Disparadores de la cola pendiente: al recuperar conexión y al tener sesión activa
   useEffect(()=>{
     if(!authUser) return;
     flushPendingSync(authUser);
-    const onOnline = () => flushPendingSync(authUser);
+    flushFoodLogs(authUser);
+    // "Última vez activa": una marca por apertura de la app (para saber si se está usando)
+    try {
+      const k = "fund_last_seen_sent", now = Date.now();
+      const prev = Number(localStorage.getItem(k)||0);
+      if(now - prev > 30*60*1000) {
+        localStorage.setItem(k, String(now));
+        syncToSupabase(authUser, {last_seen_at: new Date(now).toISOString()});
+      }
+    } catch(e) {}
+    const onOnline = () => { flushPendingSync(authUser); flushFoodLogs(authUser); };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [authUser]);
 
   const syncAllToSupabase = async (user) => {
     if(!user?.token || !user?.userId) return {ok:false, reason:"sin sesión activa"};
-    const [p, hl, wl, bl, sl, pr, rt, py] = await Promise.all([
+    const [p, hl, wl, bl, sl, pr, rt, py, wgt, mea] = await Promise.all([
       loadJSON("profile"),
       loadJSON(HEALING_KEY),
       loadJSON(WORKOUT_KEY),
@@ -22470,7 +22569,11 @@ function App() {
       loadJSON(PREMISE_KEY),
       loadJSON("mis_rutinas"),
       loadJSON(PROYECTOS_KEY),
+      loadJSON("weight_log"),
+      loadJSON("measurements_log"),
     ]);
+    try { localStorage.removeItem("fund_food_bulk_day"); } catch(e) {}
+    flushFoodLogs(user);
     const ok = await syncToSupabase(user, {
       profile: p ? JSON.stringify(p) : null,
       healing_log: hl ? JSON.stringify(hl) : null,
@@ -22480,6 +22583,8 @@ function App() {
       premise: pr ? JSON.stringify(pr) : null,
       rutinas: rt ? JSON.stringify(rt) : null,
       proyectos: py ? JSON.stringify(py) : null,
+      weight_log: wgt ? JSON.stringify(wgt) : null,
+      measurements_log: mea ? JSON.stringify(mea) : null,
     });
     return {ok, reason: ok?null:"la sincronización falló — revisa tu conexión o vuelve a iniciar sesión"};
   };
@@ -22670,7 +22775,7 @@ function App() {
             await save(key, merged);
             if(JSON.stringify(merged)!==JSON.stringify(cloudVal)) pushBack[field] = JSON.stringify(merged);
           };
-          const [rtLocal, pyLocal] = await Promise.all([loadJSON("mis_rutinas"), loadJSON(PROYECTOS_KEY)]);
+          const [rtLocal, pyLocal, wgtLocal, meaLocal] = await Promise.all([loadJSON("mis_rutinas"), loadJSON(PROYECTOS_KEY), loadJSON("weight_log"), loadJSON("measurements_log")]);
 
           { const c=parse(sbData.profile);      await apply("profile","profile",p,c, p? {...(c||{}),...p} : c, setProfile); }
           { const c=parse(sbData.healing_log);  await apply(HEALING_KEY,"healing_log",hl,c, mergeObj(hl,c), setHealingLog); }
@@ -22681,6 +22786,10 @@ function App() {
           { const c=parse(sbData.saved_foods);  await apply("saved","saved_foods",sf,c, pick(sf,c), setSavedFoods); }
           { const c=parse(sbData.streak);       await apply("streak","streak",sk,c, pick(sk,c), setStreak); }
           { const c=parse(sbData.rutinas);      await apply("mis_rutinas","rutinas",rtLocal,c, pick(rtLocal,c), null); }
+          // Peso y medidas: el celular gana si tiene datos (así un borrado no "revive");
+          // la nube solo llena un celular nuevo o vacío.
+          { const c=parse(sbData.weight_log);       await apply("weight_log","weight_log",wgtLocal,c, pick(wgtLocal,c), null); }
+          { const c=parse(sbData.measurements_log); await apply("measurements_log","measurements_log",meaLocal,c, pick(meaLocal,c), null); }
           { const c=parse(sbData.proyectos);
             let merged = pyLocal ?? c;
             if(pyLocal && c) {
@@ -22693,6 +22802,15 @@ function App() {
 
           // Subir a la nube lo que el celular tenía y la nube no
           if(Object.keys(pushBack).length) { try { await syncToSupabase(authUser, pushBack); } catch(e) {} }
+        }
+        // Registro de comidas: traer de la nube los días que este celular no tiene
+        if(sbOk && !restoredNow) {
+          const hadToday = (await load(todayKey())) !== null;
+          await restoreFoodLogs(authUser);
+          if(!hadToday) {
+            const t = await loadJSON(todayKey());
+            if(t) setMeals({...EMPTY_MEALS, ...t});
+          }
         }
       }
       setLoading(false);
@@ -22726,9 +22844,17 @@ function App() {
   },[]);
 
   // Persist meals whenever they change (always save, even empty, to clear deleted items)
+  const foodSyncTimer = useRef(null);
   useEffect(()=>{
     if(!loading && meals) {
-      save(todayKey(), meals);
+      const key = todayKey();
+      save(key, meals);
+      // Respaldo en la nube, con una pequeña espera para no subir en cada tecla
+      if(authUser) {
+        if(foodSyncTimer.current) clearTimeout(foodSyncTimer.current);
+        const snapshot = meals;
+        foodSyncTimer.current = setTimeout(()=>{ syncFoodDay(authUser, key.slice(4), snapshot); }, 2000);
+      }
     }
   },[meals,loading]);
 
