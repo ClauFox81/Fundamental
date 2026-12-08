@@ -4745,8 +4745,8 @@ function SueloCard({meals, targets, cyclePhase, onNavigate, bitacoraLog, dayType
           : `Día de descanso bien ejecutado — nutrición completa y sueño reparador. El músculo se recupera esta noche en condiciones óptimas.`;
       if(lateLuteal)
         return isEn
-          ? `Late luteal phase with ${protPct}g of protein. Your hormonal system has what it needs to close out the cycle.`
-          : `Fase lútea avanzada con ${protPct}g de proteína. Tu sistema hormonal tiene lo que necesita para el cierre del ciclo.`;
+          ? `Late luteal phase with ${Math.round(totalP)}g of protein (${protPct}%). Your hormonal system has what it needs to close out the cycle.`
+          : `Fase lútea avanzada con ${Math.round(totalP)}g de proteína (${protPct}%). Tu sistema hormonal tiene lo que necesita para el cierre del ciclo.`;
       if(hour >= 19)
         return isEn
           ? (dayLabel==="today" ? `You closed out today with full nutrition. That's exactly the cycle that builds results.` : `You closed out your ${dayLabel} day with full nutrition. That's exactly the cycle that builds results.`)
