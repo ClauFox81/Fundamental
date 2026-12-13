@@ -2363,6 +2363,41 @@ RECIPES.push(
    tip:"Versión snack más sustancial para días de gym intenso. Las 2 tostadas gruesas marcan la diferencia vs tostadas finas — más fibra, más saciedad, más carbos."}
 );
 
+// ── RECETAS ANTIINFLAMATORIAS (patrón de alimentación: fibra, omega-3, fermentados) ──
+// anti:true las marca para el filtro de Recetas. Macros por 1 porción, estimados.
+RECIPES.push(
+  {n:"Bowl de salmón con arroz enfriado y chucrut",cat:"Omega-3 + Carbos",anti:true,cal:630,p:31,c:55,f:31,fi:7,time:"15 min",
+   ing:["120g filete de salmón sin piel","150g arroz cocido y enfriado en nevera (mínimo 6 horas)","50g aguacate","60g pepino en cubos","40g zanahoria rallada","40g chucrut fermentado (no en vinagre)","5g aceite de oliva extra virgen","Jugo de 1/2 limón","1/2 cdta cúrcuma + pimienta negra + sal","5g semillas de sésamo"],
+   steps:["Seca el salmón y frótalo con la cúrcuma, la pimienta y la sal.","Cocínalo en sartén antiadherente con la mitad del aceite: 4 min por un lado y 3 por el otro.","Pon el arroz frío en un bowl con el pepino, la zanahoria, el aguacate y el chucrut.","Desmenuza el salmón encima, aliña con el resto del aceite y el limón, y termina con el sésamo."],
+   tip:"Cocina el arroz el día anterior y guárdalo en la nevera: al enfriarse forma almidón resistente, que alimenta a las bacterias buenas. Sin salmón, usa sardinas o atún en lata."},
+
+  {n:"Avena con yogur, frutos rojos y nueces",cat:"Desayuno fit",anti:true,cal:430,p:27,c:50,f:14,fi:10,time:"10 min",
+   ing:["50g avena en hojuelas","200ml agua","150g yogur griego natural sin azúcar","100g frutos rojos (mora, fresa o arándanos)","15g nueces","Canela al gusto"],
+   steps:["Cocina la avena con el agua 4-5 min a fuego bajo, hasta que espese.","Pásala a un bowl y deja que entibie 2 min.","Agrega el yogur, los frutos rojos, las nueces picadas y la canela."],
+   tip:"El yogur va al final y con la avena tibia, no caliente, para no matar sus bacterias. Si usas fruta congelada, échala directo: se descongela sola."},
+
+  {n:"Lentejas con espinaca, cúrcuma y jengibre",cat:"Proteína + Fibra",anti:true,cal:375,p:21,c:58,f:7,fi:12,time:"35 min",
+   ing:["70g lentejas secas (remojadas 30 min)","60g espinaca fresca","40g cebolla","1 diente de ajo","1 cm de jengibre fresco rallado","60g tomate","40g zanahoria","5g aceite de oliva","1/2 cdta cúrcuma + pimienta negra + comino","Sal y limón"],
+   steps:["Sofríe la cebolla, el ajo, el jengibre y la zanahoria en el aceite 4 min.","Agrega el tomate, la cúrcuma, el comino y la pimienta; revuelve 1 min.","Añade las lentejas y cubre con agua. Cocina tapado 25 min.","Incorpora la espinaca los últimos 2 min. Sazona con sal y limón."],
+   tip:"Con un huevo cocido al lado sumas unos 6 g de proteína. Se congela bien: haz el triple y guarda porciones."},
+
+  {n:"Pollo al limón con ensalada de remolacha y zanahoria",cat:"Cena ligera",anti:true,cal:445,p:45,c:37,f:13,fi:7,time:"30 min",
+   ing:["180g pechuga de pollo","100g batata cocida","100g remolacha cocida","60g zanahoria rallada","30g rúcula o lechuga","8g aceite de oliva","Jugo de 1 limón, orégano, ajo, sal y pimienta"],
+   steps:["Marina el pollo 10 min con la mitad del limón, el orégano, el ajo, la sal y la pimienta.","Plánchalo 6-7 min por lado con una gota de aceite, hasta que no quede rosado.","Corta la remolacha en cubos y mézclala con la zanahoria, la rúcula, el resto del limón y el aceite.","Sirve el pollo con la ensalada y la batata."],
+   tip:"La remolacha ya cocida (la venden empacada) ahorra mucho tiempo. Puedes dejar el pollo marinado desde la noche anterior."},
+
+  {n:"Yogur griego con cacao, banano y chía",cat:"Snack fit",anti:true,cal:240,p:21,c:36,f:4,fi:7,time:"3 min",
+   ing:["170g yogur griego natural sin azúcar","100g banano","8g cacao puro en polvo","5g semillas de chía"],
+   steps:["Mezcla el yogur con el cacao hasta que quede uniforme.","Agrega el banano en rodajas y la chía.","Deja reposar 5 min para que la chía se hidrate (opcional)."],
+   tip:"El cacao puro aporta polifenoles. Para endulzar, usa el banano bien maduro en vez de azúcar."},
+
+  {n:"Hummus con pepino y zanahoria",cat:"Snack fit",anti:true,cal:155,p:6,c:20,f:6,fi:6,time:"5 min",
+   ing:["60g hummus de garbanzos (sin ají)","100g pepino en bastones","80g zanahoria en bastones","Limón y paprika dulce al gusto"],
+   steps:["Corta el pepino y la zanahoria en bastones.","Sirve con el hummus y un chorrito de limón.","Espolvorea paprika dulce (no picante)."],
+   tip:"Para subir la proteína, súmale 1 huevo cocido (+6 g). Si el hummus es comprado, revisa que no tenga picante."}
+);
+
+
 const RECIPES_EN = [
   {n:"Chicken and quinoa bowl",cat:"High protein",cal:520,p:48,c:45,f:12,fi:6,time:"25 min",ing:["200g chicken breast","100g cooked quinoa","1/2 avocado","Cherry tomato","Spinach","Lemon, salt, olive oil"],steps:["Cook the quinoa (1:2 ratio, 15 min).","Season and pan-sear the chicken 6-7 min per side.","Mix quinoa + spinach + cherry tomato.","Add sliced chicken, avocado, and dress with lemon."],tip:"Weekly prep: store chicken and quinoa separately for up to 4 days. Always use fresh avocado."},
   {n:"Egg white and oat omelet",cat:"Fit breakfast",cal:380,p:35,c:38,f:8,fi:4,time:"10 min",ing:["5 egg whites + 1 whole egg","40g oats","1/2 banana","Cinnamon","Coconut oil spray"],steps:["Mix egg whites, egg, and oats.","Heat a pan with coconut oil spray.","Cook covered 3-4 min. Flip carefully.","Serve with banana and cinnamon."],tip:"Mashed banana mixed into the batter makes it pancake-like. Try it."},
@@ -2541,6 +2576,40 @@ RECIPES_EN.push(
    steps:["Toast the bread.","Mash the avocado with lemon and salt.","Cook the eggs to taste (poached or sunny-side up).","Assemble: toast + avocado + egg + chili + sesame."],
    tip:"A heartier snack version for intense gym days. The 2 thick toasts make the difference vs thin ones — more fiber, more satiety, more carbs."}
 );
+
+// ── ANTI-INFLAMMATORY RECIPES (eating pattern: fiber, omega-3, fermented foods) ──
+RECIPES_EN.push(
+  {n:"Salmon bowl with chilled rice and sauerkraut",cat:"Omega-3 + Carbs",anti:true,cal:630,p:31,c:55,f:31,fi:7,time:"15 min",
+   ing:["120g salmon fillet, skinless","150g cooked rice, chilled in the fridge (at least 6 hours)","50g avocado","60g diced cucumber","40g grated carrot","40g fermented sauerkraut (not vinegar-pickled)","5g extra virgin olive oil","Juice of 1/2 lemon","1/2 tsp turmeric + black pepper + salt","5g sesame seeds"],
+   steps:["Pat the salmon dry and rub it with turmeric, pepper and salt.","Cook it in a non-stick pan with half the oil: 4 min on one side, 3 on the other.","Put the cold rice in a bowl with cucumber, carrot, avocado and sauerkraut.","Flake the salmon on top, dress with the rest of the oil and the lemon, and finish with sesame."],
+   tip:"Cook the rice the day before and chill it: cooling creates resistant starch, which feeds good gut bacteria. No salmon? Use sardines or canned tuna."},
+
+  {n:"Oats with yogurt, berries and walnuts",cat:"Fit breakfast",anti:true,cal:430,p:27,c:50,f:14,fi:10,time:"10 min",
+   ing:["50g rolled oats","200ml water","150g plain unsweetened Greek yogurt","100g berries (blackberries, strawberries or blueberries)","15g walnuts","Cinnamon to taste"],
+   steps:["Cook the oats with the water 4-5 min on low heat until thick.","Move to a bowl and let cool 2 min.","Add the yogurt, berries, chopped walnuts and cinnamon."],
+   tip:"Add the yogurt last and when the oats are warm, not hot, so its bacteria survive. Frozen fruit goes in as is: it thaws on its own."},
+
+  {n:"Lentils with spinach, turmeric and ginger",cat:"Protein + Fiber",anti:true,cal:375,p:21,c:58,f:7,fi:12,time:"35 min",
+   ing:["70g dry lentils (soaked 30 min)","60g fresh spinach","40g onion","1 garlic clove","1 cm fresh ginger, grated","60g tomato","40g carrot","5g olive oil","1/2 tsp turmeric + black pepper + cumin","Salt and lemon"],
+   steps:["Sauté the onion, garlic, ginger and carrot in the oil for 4 min.","Add the tomato, turmeric, cumin and pepper; stir 1 min.","Add the lentils and cover with water. Cook covered 25 min.","Stir in the spinach for the last 2 min. Season with salt and lemon."],
+   tip:"A boiled egg on the side adds about 6 g of protein. Freezes well: make triple and portion it."},
+
+  {n:"Lemon chicken with beet and carrot salad",cat:"Light dinner",anti:true,cal:445,p:45,c:37,f:13,fi:7,time:"30 min",
+   ing:["180g chicken breast","100g cooked sweet potato","100g cooked beet","60g grated carrot","30g arugula or lettuce","8g olive oil","Juice of 1 lemon, oregano, garlic, salt and pepper"],
+   steps:["Marinate the chicken 10 min with half the lemon, oregano, garlic, salt and pepper.","Pan-sear 6-7 min per side with a drop of oil until no longer pink.","Dice the beet and toss with the carrot, arugula, the rest of the lemon and the oil.","Serve the chicken with the salad and the sweet potato."],
+   tip:"Pre-cooked packaged beets save a lot of time. You can marinate the chicken the night before."},
+
+  {n:"Greek yogurt with cocoa, banana and chia",cat:"Fit snack",anti:true,cal:240,p:21,c:36,f:4,fi:7,time:"3 min",
+   ing:["170g plain unsweetened Greek yogurt","100g banana","8g pure cocoa powder","5g chia seeds"],
+   steps:["Mix the yogurt with the cocoa until smooth.","Add the sliced banana and the chia.","Let it sit 5 min so the chia hydrates (optional)."],
+   tip:"Pure cocoa brings polyphenols. To sweeten, use a very ripe banana instead of sugar."},
+
+  {n:"Hummus with cucumber and carrot",cat:"Fit snack",anti:true,cal:155,p:6,c:20,f:6,fi:6,time:"5 min",
+   ing:["60g chickpea hummus (no chili)","100g cucumber sticks","80g carrot sticks","Lemon and sweet paprika to taste"],
+   steps:["Cut the cucumber and carrot into sticks.","Serve with the hummus and a squeeze of lemon.","Sprinkle with sweet (not hot) paprika."],
+   tip:"To raise the protein, add 1 boiled egg (+6 g). If the hummus is store-bought, check it has no chili."}
+);
+
 
 const PLAN_MACROS = {
   rest:      {cal:1752, p:128, c:166, f:64, label:"Descanso",      emoji:""},
@@ -7832,17 +7901,25 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
 
 // ─── RECETAS ──────────────────────────────────────────────────────
 function RecetasScreen() {
+  const [onlyAnti,setOnlyAnti]=useState(false);
+  const nShown = onlyAnti ? RECIPES.filter(r=>r.anti).length : RECIPES.length;
   return (
     <div className="fi">
       <div className="serif" style={{fontSize:22,fontWeight:500,color:G.crm,marginBottom:4}}>Recetas Fit</div>
-      <div style={{fontSize:13,color:G.sft,marginBottom:16}}>{RECIPES.length} recetas con macros calculados</div>
-      {RECIPES.map((r,i)=>(
+      <div style={{fontSize:13,color:G.sft,marginBottom:12}}>{nShown} recetas con macros calculados</div>
+      <div style={{display:"flex",gap:8,marginBottom:onlyAnti?10:16}}>
+        {[[false,"Todas"],[true,"Antiinflamatorias"]].map(([v,l])=>(
+          <button key={l} onClick={()=>setOnlyAnti(v)} style={{padding:"8px 14px",borderRadius:20,border:`1px solid ${onlyAnti===v?G.acc:G.bor}`,background:onlyAnti===v?"rgba(200,132,90,.12)":"transparent",color:onlyAnti===v?G.acc:G.sft,fontSize:13,cursor:"pointer"}}>{l}</button>
+        ))}
+      </div>
+      {onlyAnti&&<div style={{fontSize:12,color:G.sft,lineHeight:1.6,marginBottom:14}}>Patrón de alimentación con fibra, omega-3 y fermentados. No es un tratamiento médico. Los macros son estimados.</div>}
+      {RECIPES.map((r,i)=>{ if(onlyAnti && !r.anti) return null; return (
         <div key={i} style={{background:G.card,border:`1px solid ${G.bor}`,borderRadius:20,marginBottom:12,overflow:"hidden",cursor:"pointer"}}>
           <div style={{padding:"16px 18px"}} onClick={()=>{const el=document.getElementById(`rec_${i}`),btn=document.getElementById(`rec_btn_${i}`);if(el){el.classList.toggle("open");btn.textContent=el.classList.contains("open")?"−":"+";}}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
               <div>
                 <div style={{fontSize:15,fontWeight:500,color:G.crm}}>{r.n}</div>
-                <div style={{fontSize:12,color:G.sft,marginTop:2}}>{r.cat} · {r.time}</div>
+                <div style={{fontSize:12,color:G.sft,marginTop:2}}>{r.cat} · {r.time}{r.anti?" · Antiinflamatoria":""}</div>
               </div>
               <span id={`rec_btn_${i}`} style={{color:G.mtx,fontSize:20,flexShrink:0,marginLeft:8}}>+</span>
             </div>
@@ -7880,7 +7957,7 @@ function RecetasScreen() {
             </div>
           </div>
         </div>
-      ))}
+      );})}
     </div>
   );
 }
