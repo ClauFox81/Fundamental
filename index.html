@@ -6936,9 +6936,71 @@ class HistorialErrorBoundary extends React.Component {
 }
 
 // ─── HISTORIAL VIEW ──────────────────────────────────────────────────────────
+// ─── UNIDAD DE PESO DEL GYM (kg / lb) ────────────────────────────────────────
+// Los pesos SIEMPRE se guardan en kg. Solo cambia lo que se ve y lo que se escribe,
+// así el historial no se daña al cambiar de unidad.
+const LB_PER_KG = 2.2046226218;
+function getGymUnit(){ try { return localStorage.getItem("fund_gym_unit")==="lb" ? "lb" : "kg"; } catch(e){ return "kg"; } }
+function setGymUnit(u){
+  try { localStorage.setItem("fund_gym_unit", u==="lb"?"lb":"kg"); } catch(e){}
+  try { window.dispatchEvent(new Event("fund_gym_unit")); } catch(e){}
+}
+function useGymUnit(){
+  const [u,setU] = useState(getGymUnit());
+  useEffect(()=>{
+    const h = ()=>setU(getGymUnit());
+    window.addEventListener("fund_gym_unit",h);
+    return ()=>window.removeEventListener("fund_gym_unit",h);
+  },[]);
+  return u;
+}
+// kg guardado -> texto en la unidad elegida (step opcional: redondear a 0.5 lb, etc.)
+function kgToDisp(kg, step){
+  const k = parseFloat(kg);
+  if(kg===""||kg==null||isNaN(k)) return "";
+  if(getGymUnit()==="kg") return String(Math.round(k*100)/100);
+  let v = k*LB_PER_KG;
+  v = step ? Math.round(v/step)*step : Math.round(v*10)/10;
+  return String(v);
+}
+// texto escrito en la unidad elegida -> kg para guardar (en kg no cambia nada)
+function dispToKg(txt){
+  if(txt===""||txt==null) return "";
+  if(getGymUnit()==="kg") return txt;
+  const n = parseFloat(txt);
+  if(isNaN(n)) return "";
+  return String(Math.round(n/LB_PER_KG*10000)/10000);
+}
+function GymUnitToggle({isEn}){
+  const u = useGymUnit();
+  return (
+    <div role="group" aria-label={isEn?"Gym weight unit":"Unidad de peso del gym"}
+      style={{display:"inline-flex",border:`1px solid ${G.bor}`,borderRadius:8,overflow:"hidden"}}>
+      {["kg","lb"].map(x=>(
+        <button key={x} onClick={()=>setGymUnit(x)}
+          style={{padding:"5px 14px",fontSize:12,cursor:"pointer",border:"none",
+            background:u===x?"rgba(90,122,98,.25)":"transparent",color:u===x?G.grn:G.sft,fontWeight:u===x?600:400}}>{x}</button>
+      ))}
+    </div>
+  );
+}
+function WeightInput({kg, onKg, placeholderKg, style}){
+  const u = useGymUnit();
+  const [draft,setDraft] = useState(null);
+  const shown = draft!==null ? draft : kgToDisp(kg);
+  const ph = placeholderKg ? (kgToDisp(placeholderKg)||"–") : "–";
+  return (
+    <input type="number" inputMode="decimal" step="any" value={shown} placeholder={ph}
+      onFocus={()=>setDraft(kgToDisp(kg))}
+      onChange={e=>{ setDraft(e.target.value); onKg(dispToKg(e.target.value)); }}
+      onBlur={()=>setDraft(null)} style={style}/>
+  );
+}
+
 function HistorialView({workoutLog, onDeleteSession}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
+  const gymU = useGymUnit();
   const [expandedDate, setExpandedDate] = React.useState(null);
   const todayStr = localDateStr();
 
@@ -7048,7 +7110,7 @@ function HistorialView({workoutLog, onDeleteSession}) {
                               <span key={si} style={{fontSize:11,color:G.sft,
                                 background:"rgba(255,255,255,0.06)",
                                 borderRadius:8,padding:"3px 8px"}}>
-                                {si+1}. {peso?`${peso}kg`:""}{peso&&reps?" · ":""}{reps?`${reps} reps`:""}
+                                {si+1}. {peso?`${kgToDisp(peso)}${gymU}`:""}{peso&&reps?" · ":""}{reps?`${reps} reps`:""}
                               </span>
                             );
                           })}
@@ -7226,6 +7288,7 @@ function getGymTruth(gymDay, profile) {
 function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutLog:workoutLogProp={}, setWorkoutLog:setWorkoutLogProp, onNavigate, cyclePhase, authUser, syncToSupabase}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
+  const gymU = useGymUnit();
   const gt = (obj, field) => (isEn && obj?.[field+"_en"]) ? obj[field+"_en"] : obj?.[field];
   const ACTIVE_ALT = isEn ? ALT_EN : ALT;
   const [view, setView] = useState("rutinas");
@@ -7512,10 +7575,10 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
                           {/* Weight/Reps tracker */}
                           <div style={{display:"flex",gap:6,marginTop:8,alignItems:"center"}}>
                             <div style={{flex:1}}>
-                              <div style={{fontSize:11,color:G.mtx,marginBottom:3}}>{isEn?"Weight (kg)":"Peso (kg)"}</div>
-                              <input type="number" placeholder="–"
-                                value={exWeights[e.n]?.weight||""}
-                                onChange={ev=>setExWeights(w=>({...w,[e.n]:{...w[e.n],weight:ev.target.value}}))}
+                              <div onClick={()=>setGymUnit(gymU==="kg"?"lb":"kg")} title={isEn?"Tap to switch kg / lb":"Toca para cambiar kg / lb"}
+                                style={{fontSize:11,color:G.mtx,marginBottom:3,cursor:"pointer"}}>{isEn?`Weight (${gymU})`:`Peso (${gymU})`} <span style={{color:G.grn}}>⇄</span></div>
+                              <WeightInput kg={exWeights[e.n]?.weight||""}
+                                onKg={v=>setExWeights(w=>({...w,[e.n]:{...w[e.n],weight:v}}))}
                                 style={{width:"100%",background:G.sur,border:`1px solid ${G.bor}`,borderRadius:6,
                                   padding:"5px 8px",color:G.crm,fontSize:13,textAlign:"center"}}/>
                             </div>
@@ -7544,7 +7607,7 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
                               background:"rgba(90,122,98,0.05)",borderRadius:6,
                               padding:"4px 8px",border:"1px dashed rgba(90,122,98,0.2)"}}>
                               Última · {new Date(prevSession[e.n].date+"T12:00:00").toLocaleDateString("es",{day:"numeric",month:"short"})}
-                              {prevSession[e.n].weight ? ` · ${prevSession[e.n].weight}kg` : ""}
+                              {prevSession[e.n].weight ? ` · ${kgToDisp(prevSession[e.n].weight)}${gymU}` : ""}
                               {prevSession[e.n].reps ? ` · ${prevSession[e.n].reps} reps` : ""}
                             </div>
                           )}
@@ -7654,8 +7717,8 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
                               <div style={{fontSize:11,color:G.sft}}>{isEn?"sets":"series"}</div>
                             </div>}
                             {totalVol>0 && <div style={{textAlign:"center"}}>
-                              <div style={{fontSize:18,fontWeight:700,color:G.terra}}>{Math.round(totalVol/1000)}k</div>
-                              <div style={{fontSize:11,color:G.sft}}>{isEn?"kg volume":"kg volumen"}</div>
+                              <div style={{fontSize:18,fontWeight:700,color:G.terra}}>{Math.round(totalVol*(gymU==="lb"?LB_PER_KG:1)/1000)}k</div>
+                              <div style={{fontSize:11,color:G.sft}}>{isEn?`${gymU} volume`:`${gymU} volumen`}</div>
                             </div>}
                           </div>
                         </div>
@@ -15654,6 +15717,10 @@ function ProfileScreen({profile, onSave, sleepLog, authUser, syncToSupabase}) {
             <span className="serif" style={{fontSize:14,fontWeight:500,color:G.crm}}>{v}</span>
           </div>
         ))}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:`1px solid ${G.bor}`}}>
+          <span style={{fontSize:13,color:G.sft}}>{isEn?"Gym weight unit":"Unidad de peso (gym)"}</span>
+          <GymUnitToggle isEn={isEn}/>
+        </div>
         {profile.conditions?.length>0&&(
           <div style={{display:"flex",justifyContent:"space-between",padding:"10px 0"}}>
             <span style={{fontSize:13,color:G.sft}}>{isEn?"Conditions":"Condiciones"}</span>
@@ -15969,6 +16036,8 @@ function getProgressionSuggestion(history) {
 function ProgressionBadge({workoutLog, ejercicioNombre}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
+  const gymU = useGymUnit();
+  const fw = (x)=> kgToDisp(x, gymU==="lb"?0.5:undefined)+gymU;
   const history = getExerciseHistory(workoutLog, ejercicioNombre);
   const suggestion = getProgressionSuggestion(history);
   if(!suggestion) return null;
@@ -15985,7 +16054,7 @@ function ProgressionBadge({workoutLog, ejercicioNombre}) {
     <div style={{fontSize:11,color:G.grn,background:"rgba(90,122,98,0.08)",
       border:`1px solid ${G.grn}33`,borderRadius:6,
       padding:"2px 7px",marginTop:4,display:"inline-block"}}>
-      ↑ {isEn?`Last: ${suggestion.from}kg × ${suggestion.reps}reps → try ${suggestion.to}kg`:`Última: ${suggestion.from}kg × ${suggestion.reps}reps → intenta ${suggestion.to}kg`}
+      ↑ {isEn?`Last: ${fw(suggestion.from)} × ${suggestion.reps}reps → try ${fw(suggestion.to)}`:`Última: ${fw(suggestion.from)} × ${suggestion.reps}reps → intenta ${fw(suggestion.to)}`}
     </div>
   );
 
@@ -15993,7 +16062,7 @@ function ProgressionBadge({workoutLog, ejercicioNombre}) {
     <div style={{fontSize:11,color:G.sft,background:"rgba(0,0,0,0.03)",
       border:`1px solid ${G.bor}`,borderRadius:6,
       padding:"2px 7px",marginTop:4,display:"inline-block"}}>
-      {isEn?`Last: ${suggestion.peso}kg × ${suggestion.reps}reps`:`Última: ${suggestion.peso}kg × ${suggestion.reps}reps`}
+      {isEn?`Last: ${fw(suggestion.peso)} × ${suggestion.reps}reps`:`Última: ${fw(suggestion.peso)} × ${suggestion.reps}reps`}
     </div>
   );
 
@@ -16001,6 +16070,7 @@ function ProgressionBadge({workoutLog, ejercicioNombre}) {
 }
 
 function MiniProgressBar({workoutLog, ejercicioNombre}) {
+  const gymU = useGymUnit();
   const history = getExerciseHistory(workoutLog, ejercicioNombre).slice(-5);
   if(history.length<2) return null;
   const maxP = Math.max(...history.map(h=>h.maxPeso));
@@ -16012,7 +16082,7 @@ function MiniProgressBar({workoutLog, ejercicioNombre}) {
           <div style={{width:"100%",borderRadius:3,
             background:i===history.length-1?G.terra:"rgba(180,140,100,0.3)",
             height:Math.max(4,Math.round((h.maxPeso/maxP)*16))+"px"}}/>
-          <div style={{fontSize:11,color:G.mtx}}>{h.maxPeso}</div>
+          <div style={{fontSize:11,color:G.mtx}}>{kgToDisp(h.maxPeso, gymU==="lb"?0.5:undefined)}</div>
         </div>
       ))}
     </div>
@@ -16022,6 +16092,7 @@ function MiniProgressBar({workoutLog, ejercicioNombre}) {
 function MiEntrenoView({workoutLog, setWorkoutLog, todayStr, gymDay, cyclePhase, onRegister}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
+  const gymU = useGymUnit();
   const ENTRENO_KEY = "mi_entreno:" + todayStr;
   const [registered, setRegistered] = useState(false);
   const RUTINAS_KEY = "mis_rutinas";
@@ -16567,7 +16638,7 @@ const guardarRutina = async() => {
             <div style={{marginBottom:10}}>
               <div style={{display:"grid",gridTemplateColumns:"40px 1fr 1fr 32px",gap:8,
                 fontSize:11,color:G.mtx,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>
-                <span>{isEn?"Set":"Serie"}</span><span>Reps</span><span>{isEn?"Weight (kg)":"Peso (kg)"}</span><span></span>
+                <span>{isEn?"Set":"Serie"}</span><span>Reps</span><span onClick={()=>setGymUnit(gymU==="kg"?"lb":"kg")} title={isEn?"Tap to switch kg / lb":"Toca para cambiar kg / lb"} style={{cursor:"pointer"}}>{isEn?`Weight (${gymU})`:`Peso (${gymU})`} <span style={{color:G.grn}}>⇄</span></span><span></span>
               </div>
               {ex.series.map((serie, sIdx) => (
                 <div key={serie.id} style={{display:"grid",gridTemplateColumns:"40px 1fr 1fr 32px",
@@ -16582,9 +16653,8 @@ const guardarRutina = async() => {
                     style={{background:G.sur,border:`1px solid ${serie.reps?G.acc:G.bor}`,
                       borderRadius:8,padding:"8px",color:G.crm,fontSize:14,
                       textAlign:"center",outline:"none",width:"100%"}}/>
-                  <input type="number" value={serie.peso}
-                    onChange={e=>updateSerie(ex.id, serie.id, "peso", e.target.value)}
-                    placeholder={serie.refPeso||"—"}
+                  <WeightInput kg={serie.peso} placeholderKg={serie.refPeso}
+                    onKg={v=>updateSerie(ex.id, serie.id, "peso", v)}
                     style={{background:G.sur,border:`1px solid ${serie.peso?G.grn:G.bor}`,
                       borderRadius:8,padding:"8px",color:G.crm,fontSize:14,
                       textAlign:"center",outline:"none",width:"100%"}}/>
@@ -16606,7 +16676,7 @@ const guardarRutina = async() => {
                   </span>
                   <span style={{fontSize:11,color:G.sft}}>
                     {ex.lastSession.series.map((s,i)=>
-                      `${s.peso?s.peso+"kg":"—"}×${s.reps||"—"}`
+                      `${s.peso?kgToDisp(s.peso)+gymU:"—"}×${s.reps||"—"}`
                     ).join(" · ")}
                   </span>
                 </div>
