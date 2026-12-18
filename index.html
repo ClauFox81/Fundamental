@@ -469,8 +469,8 @@ function getCycleCalAdjustment(phase, lang) {
       ? "Active inflammation. Anti-inflammatory fats and iron. Reduce carbs, increase omega-3."
       : "Inflamación activa. Grasas antiinflamatorias y hierro. Reduce carbos, aumenta omega-3."};
     case "follicular":   return {cal:0,   carbs:0,   fat:0, note: isEn
-      ? "Optimal energy. Anabolic window open. Good time to progress on your priority muscle groups."
-      : "Energía óptima. Ventana anabólica abierta. Buen momento para progresar en tus grupos prioritarios."};
+      ? "Optimal energy. Good time to progress on your priority muscle groups."
+      : "Energía óptima. Buen momento para progresar en tus grupos prioritarios."};
     case "ovulation":    return {cal:0,   carbs:0,   fat:0, note: isEn
       ? "Estrogen peak. Maximum strength and pain tolerance. Same as follicular."
       : "Pico estrogénico. Máxima fuerza y tolerancia al dolor. Igual que folicular."};
@@ -741,7 +741,7 @@ const MEAL_CFG = [
   {id:"lunch",l:"Almuerzo",l_en:"Lunch",i:"",t:"11:00–13:00",t_en:"11:00am–1:00pm"},
   {id:"pre_workout",l:"Pre-entreno",l_en:"Pre-workout",i:"",t:"30–45 min antes",t_en:"30-45 min before",gymOnly:true},
   {id:"dinner",l:"Comida",l_en:"Meal",i:"",t:"14:00–15:30",t_en:"2:00–3:30pm"},
-  {id:"post_workout",l:"Post-entreno",l_en:"Post-workout",i:"",t:"30 min después",t_en:"30 min after",gymOnly:true},
+  {id:"post_workout",l:"Post-entreno",l_en:"Post-workout",i:"",t:"Después de entrenar",t_en:"After training",gymOnly:true},
   {id:"snack",l:"Snack",l_en:"Snack",i:"",t:"Cualquier hora",t_en:"Any time"},
   {id:"supper",l:"Cena",l_en:"Dinner",i:"",t:"19:00–21:00",t_en:"7:00–9:00pm"},
 ];
@@ -2343,7 +2343,7 @@ RECIPES.push(
    cal:380,p:32,c:48,f:6,fi:5,time:"3 min",
    ing:["1 scoop whey chocolate o vainilla","40g avena en hojuelas","1 plátano maduro","250ml leche descremada","Hielo al gusto"],
    steps:["Licúa todo por 30 segundos.","Bebe inmediatamente post-entreno."],
-   tip:"La ventana anabólica post-entreno es real pero más amplia de lo que se cree — tienes hasta 2 horas. Lo importante es proteína + carbos juntos. Este batido lo cubre perfectamente."},
+   tip:"No hay prisa de minutos después de entrenar: lo que importa es la proteína total del día. Este batido es una opción práctica si te da hambre o no vas a comer pronto."},
 
   {n:"Bowl de yogurt griego con granola y miel",cat:"Snack proteico",dayType:"gym",
    cal:320,p:22,c:40,f:6,fi:3,time:"3 min",
@@ -2557,7 +2557,7 @@ RECIPES_EN.push(
    cal:380,p:32,c:48,f:6,fi:5,time:"3 min",
    ing:["1 scoop chocolate or vanilla whey","40g rolled oats","1 ripe banana","250ml skim milk","Ice to taste"],
    steps:["Blend everything for 30 seconds.","Drink right after your workout."],
-   tip:"The post-workout anabolic window is real but wider than people think — you have up to 2 hours. What matters is protein + carbs together. This shake covers it perfectly."},
+   tip:"There is no rush of minutes after training: what matters is your total protein for the day. This shake is a practical option if you are hungry or will not eat soon."},
 
   {n:"Greek yogurt bowl with granola and honey",cat:"Protein snack",dayType:"gym",
    cal:320,p:22,c:40,f:6,fi:3,time:"3 min",
@@ -6127,8 +6127,8 @@ function LogScreen({meals, setMeals, profile, savedFoods, setSavedFoods, gymDay,
     const carbPct = tg.carbs ? Math.round(pt.c/tg.carbs*100) : 0;
     const fatPct = tg.fat ? Math.round(pt.f/tg.fat*100) : 0;
     const MEAL_LABELS = isEn
-      ? {breakfast:"Breakfast",lunch:"Lunch",pre_workout:"Pre-workout (key timing)",dinner:"Meal",post_workout:"Post-workout (anabolic window)",snack:"Snack",supper:"Dinner"}
-      : {breakfast:"Desayuno",lunch:"Almuerzo",pre_workout:"Pre-entreno (timing clave)",dinner:"Comida",post_workout:"Post-entreno (ventana anabólica)",snack:"Snack",supper:"Cena"};
+      ? {breakfast:"Breakfast",lunch:"Lunch",pre_workout:"Pre-workout",dinner:"Meal",post_workout:"Post-workout",snack:"Snack",supper:"Dinner"}
+      : {breakfast:"Desayuno",lunch:"Almuerzo",pre_workout:"Pre-entreno",dinner:"Comida",post_workout:"Post-entreno",snack:"Snack",supper:"Cena"};
     const todayStr = localDateStr();
     const storedTimes = await loadJSON("meal_times:"+todayStr) || {};
     const mealBreakdown = Object.entries(planMeals)
@@ -6153,6 +6153,13 @@ MACRO PLAN vs TARGETS — flag only if outside the 85-115% range:
 PLANNED DISTRIBUTION:
 ${mealBreakdown}
 
+EVIDENCE RULES (follow strictly):
+- Total daily calories and protein matter most. Meal timing matters little: NEVER mention an "anabolic window" or ask for carbs within 30 minutes after training.
+- Carbs before training can help performance, but only suggest moving carbs if the workout is within about 2 hours and the meal before it has almost none.
+- Post-workout carbs only matter if she trains again within about 8 hours. Otherwise her next normal meal is enough. Never suggest dextrose or supplements.
+- If calories and every macro are within 85-115%, set "aprobado" to true and return an empty "ajustes" list. Do not suggest changes of a few grams (a spoon of oil, 2-5 g of fat or carbs).
+- At most 2 adjustments, and only for real gaps (a macro outside 85-115%, or protein very unevenly spread).
+
 Respond in PROACTIVE mode — what to adjust BEFORE it happens. No markdown, only JSON:
 {"resumen":"2 sentences: assess the plan with numbers and how it's aligned with the planned workout","ajustes":[{"titulo":"concrete adjustment","detalle":"why and exactly what to change","cuando":"which meal or time of day"}],"aprobado":true/false,"prioridad":"the most important change if anything needs to change"}` : `Eres el coach de Fundamental. Revisa este plan ANTES de que empiece el día y sugiere ajustes.
 
@@ -6167,6 +6174,13 @@ PLAN DE MACROS vs OBJETIVOS — alerta solo si fuera del rango 85-115%:
 
 DISTRIBUCIÓN PLANEADA:
 ${mealBreakdown}
+
+REGLAS DE EVIDENCIA (síguelas estrictamente):
+- Lo que más importa son las calorías y la proteína totales del día. El horario de las comidas importa poco: NUNCA menciones una "ventana anabólica" ni pidas carbohidratos en los 30 minutos después de entrenar.
+- Los carbohidratos antes de entrenar pueden ayudar al rendimiento, pero solo sugiere moverlos si el entreno es en unas 2 horas y la comida previa casi no tiene.
+- Los carbohidratos post-entreno solo importan si vuelve a entrenar en unas 8 horas. Si no, su siguiente comida normal es suficiente. Nunca sugieras dextrosa ni suplementos.
+- Si las calorías y todos los macros están entre 85-115%, pon "aprobado" en true y deja "ajustes" vacío. No sugieras cambios de pocos gramos (una cucharada de aceite, 2-5 g de grasa o carbos).
+- Máximo 2 ajustes, solo para vacíos reales (un macro fuera de 85-115%, o proteína muy desigual entre comidas).
 
 Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, solo JSON:
 {"resumen":"2 frases: evalúa el plan con números y cómo está alineado con el entreno planeado","ajustes":[{"titulo":"ajuste concreto","detalle":"por qué y qué cambiar exactamente","cuando":"en qué comida o momento del día"}],"aprobado":true/false,"prioridad":"el cambio más importante si hay algo que cambiar"}`;
@@ -7249,7 +7263,7 @@ const GYM_TRUTHS = [
   {id:18, cat:"volumen", text:"El gym no se gana en un día. Se gana en años de hacer lo suficiente, consistentemente.", text_en:"The gym isn't won in one day. It's won over years of doing enough, consistently.", blocks:null},
   // NUTRICIÓN + GYM
   {id:19, cat:"nutricion", text:"No puedes out-train una mala nutrición. El cuerpo que entrenas es el que alimentas.", text_en:"You can't out-train bad nutrition. The body you train is the body you feed.", blocks:null},
-  {id:20, cat:"nutricion", text:"La proteína post-entreno no es opcional cuando el objetivo es recomposición. La ventana anabólica es real.", text_en:"Post-workout protein isn't optional when the goal is recomposition. The anabolic window is real.", blocks:["B1","B2","B3","B4","B5"]},
+  {id:20, cat:"nutricion", text:"En recomposición lo que pesa es la proteína total del día. Comerla después de entrenar está bien, pero no corre prisa.", text_en:"In recomposition, total daily protein is what counts. Having it after training is fine, but there is no rush.", blocks:["B1","B2","B3","B4","B5"]},
   {id:21, cat:"nutricion", text:"El glucógeno muscular es tu combustible de fuerza. Sin carbohidratos suficientes, no hay récord personal.", text_en:"Muscle glycogen is your strength fuel. Without enough carbs, there's no personal record.", blocks:["B1","B2","B3","B4","B5"]},
   {id:22, cat:"nutricion", text:"La báscula miente. El músculo pesa más que la grasa — perder talla sin perder peso es el mejor escenario.", text_en:"The scale lies. Muscle is denser than fat — losing inches without losing weight is the best-case scenario.", blocks:null},
   // TÉCNICA
@@ -10833,8 +10847,8 @@ function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigat
 
     // Per-meal macro breakdown
     const MEAL_LABELS = isEn
-      ? {breakfast:"Breakfast",lunch:"Lunch",pre_workout:"Pre-workout (key timing)",dinner:"Meal",post_workout:"Post-workout (anabolic window)",snack:"Snack",supper:"Dinner"}
-      : {breakfast:"Desayuno",lunch:"Almuerzo",pre_workout:"Pre-entreno (timing clave)",dinner:"Comida",post_workout:"Post-entreno (ventana anabólica)",snack:"Snack",supper:"Cena"};
+      ? {breakfast:"Breakfast",lunch:"Lunch",pre_workout:"Pre-workout",dinner:"Meal",post_workout:"Post-workout",snack:"Snack",supper:"Dinner"}
+      : {breakfast:"Desayuno",lunch:"Almuerzo",pre_workout:"Pre-entreno",dinner:"Comida",post_workout:"Post-entreno",snack:"Snack",supper:"Cena"};
     const mealTimesContext = Object.entries(meals).filter(([k,v])=>v?.length>0).map(([k])=>MEAL_LABELS[k]+(meals[k]?.mealTime?` (${meals[k].mealTime})`:"")).join(", ");
     // Load meal times from storage
     const storedTimes = await loadJSON("meal_times:"+today) || {};
@@ -10942,7 +10956,7 @@ RULES:
 2. Macro targets are ALREADY calculated and adapted for menstrual cycle phase, today's training type, and hormonal condition (perimenopause) — respect that relative logic (why today differs from another day). But the BASE number (before those adjustments) is a formula-estimated starting point, not a verified fact — TDEE formulas carry a real ±15-20% margin of error person to person. NEVER push to add more calories or carbs just because the day came in under target — "you're below target" isn't automatically a problem to fix. If you're going to suggest raising calories/carbs to "close the gap" against the target, frame it as an option conditioned on the real weight trend ("if your weight has been dropping faster than expected, this would make sense — if not, it isn't necessary"), never as a direct correction. You can freely suggest timing and distribution adjustments within the day.
 3. Always connect macros + training + physical/mental state. Don't analyze in silos.
 4. If lunch isn't logged, flag it as missing data that affects the analysis.
-5. Use the real per-meal distribution data for protein and carb timing.
+5. Meal timing matters little: totals matter most. Use the per-meal data only to point out a meal with very little protein. NEVER mention an "anabolic window" or ask for carbs right after training.
 6. No generic phrases. Everything with the day's specific numbers.
 7. Treat "hitting the day's target" and "real deficit" as two separate things — don't mix them into one sentence. Hitting the target (85-115%) means the plan was followed correctly; that says nothing about the real deficit vs TDEE, which can still be large even if the day is "on target." If the real deficit vs TDEE is large (more than ~500 kcal) for several days in a row, prioritize it as the most important finding — it's the real metabolic signal, beyond daily compliance.
 8. Before suggesting "raise carbs/calories" for any reason, remember: the only real evidence that the current TDEE/target is correct is whether the weight moves as expected (see Progress → Weight). If you don't have that data in this analysis, don't assume the target is correct — use conditional language ("this assumes your current target is well calibrated — confirm it against your real weight trend") instead of stating the suggestion as fact.
@@ -10983,7 +10997,7 @@ REGLAS:
 2. Los objetivos de macros YA están calculados y adaptados para la fase del ciclo menstrual, tipo de entreno del día y condición hormonal (perimenopausia) — respeta esa lógica relativa (por qué hoy es distinto a otro día). Pero el número BASE (antes de esos ajustes) es un punto de partida estimado por fórmula, no un hecho verificado — las fórmulas de TDEE tienen un margen de error real de ±15-20% persona a persona. NUNCA empujes a sumar más calorías o carbos solo porque el día quedó bajo el objetivo — "estás por debajo del target" no es automáticamente un problema a corregir. Si vas a sugerir subir calorías/carbos para "cerrar la brecha" contra el objetivo, dilo como opción condicionada a la tendencia real de peso ("si tu peso lleva bajando más rápido de lo esperado, esto tendría sentido — si no, no es necesario"), nunca como corrección directa. Puedes sugerir ajustes de timing y distribución dentro del día con toda libertad.
 3. Conecta siempre macros + entreno + estado físico/mental. No analices en silos.
 4. Si el almuerzo no está registrado, señálalo como dato faltante que afecta el análisis.
-5. Usa los datos reales de distribución por comida para el timing de proteína y carbos.
+5. El horario de las comidas importa poco: lo que pesa son los totales. Usa los datos por comida solo para señalar una comida con muy poca proteína. NUNCA menciones una "ventana anabólica" ni pidas carbohidratos justo después de entrenar.
 6. Sin frases genéricas. Todo con números específicos del día.
 7. Trata "cumplir el objetivo del día" y "déficit real" como dos cosas separadas — no las mezcles en una sola frase. Cumplir el objetivo (85-115%) significa que siguió el plan correctamente; eso no dice nada sobre el déficit real vs TDEE, que puede seguir siendo alto aunque el día esté "en target". Si el déficit real vs TDEE es grande (más de ~500 kcal) varios días seguidos, priorízalo como el hallazgo más importante — es la señal metabólica real, más allá del cumplimiento diario.
 8. Antes de sugerir "sube carbos/calorías" por cualquier razón, recuerda: la única evidencia real de que el TDEE/objetivo actual es correcto es si el peso se mueve como se espera (ver Progreso → Peso). Si no tienes ese dato en este análisis, no asumas que el objetivo es correcto — usa lenguaje condicional ("esto asume que tu objetivo actual está bien calibrado — confírmalo con tu tendencia de peso real") en vez de dar la sugerencia como un hecho.
