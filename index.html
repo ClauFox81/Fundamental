@@ -1317,7 +1317,7 @@ async function calcRealTDEE(weightLog, profile) {
 
   const first = trend[0], last = trend[trend.length-1];
   const days = Math.round((new Date(last.date) - new Date(first.date)) / 86400000);
-  if(days<10) return {insufficientDays:true, days};
+  if(days<10) return {insufficientDays:true, days, start:first.date};
 
   const dateList = [];
   let cur = new Date(first.date);
@@ -4314,7 +4314,7 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
               )}
               {realTdeeInfo?.insufficientDays && (
                 <div style={{fontSize:11.5,color:G.sft,marginTop:6}}>
-                  {isEn?`You need at least 10 days of trend data to calculate your real TDEE — you have ${realTdeeInfo.days}. Keep logging.`:`Necesitas al menos 10 días de tendencia para calcular tu TDEE real — llevas ${realTdeeInfo.days}. Sigue registrando.`}
+                  {isEn?`Your real TDEE needs 10 days of trend data (the trend line starts once you have 4 weigh-ins in a week${realTdeeInfo.start?`, yours started ${realTdeeInfo.start}`:""}). You have ${realTdeeInfo.days}. Keep logging.`:`Tu TDEE real necesita 10 días de tendencia (la línea de tendencia arranca cuando tienes 4 pesajes en una semana${realTdeeInfo.start?`; la tuya arrancó el ${realTdeeInfo.start}`:""}). Llevas ${realTdeeInfo.days}. Sigue registrando.`}
                 </div>
               )}
               {realTdeeInfo?.insufficientLogs && (
