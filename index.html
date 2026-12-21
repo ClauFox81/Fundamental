@@ -2685,7 +2685,7 @@ function Picker({item, mealLabel, onAdd, onClose}) {
   const [amt, setAmt] = useState(String(defG));
   const baseG = item.g||100;
   const quick = [{l:"100g",g:100}];
-  if(item.g&&item.u&&item.g!==100){
+  if(item.g&&item.u&&(item.g!==100||item._half)){
     quick.push({l:`${item.u} (~${baseG}g)`,g:baseG});
     quick.push({l:`½ (~${Math.round(baseG/2)}g)`,g:Math.round(baseG/2)});
   }
@@ -3439,6 +3439,21 @@ function StarSaveBtn({food}) {
 }
 
 
+// Escala un item de un combo a la mitad (½ porción): macros, gramos y nombre.
+function halfItem(f) {
+  const out = {...f};
+  ["k","p","c","f","fi","calories","protein","carbs","fat","fiber"].forEach(key=>{
+    if(typeof out[key]==="number") out[key] = Math.round(out[key]*5)/10;
+  });
+  const gKey = typeof out.grams==="number" ? "grams" : (typeof out.g==="number" ? "g" : null);
+  if(gKey) out[gKey] = Math.round(out[gKey]/2);
+  const nm = out.name || out.n || "Alimento";
+  out.name = /\(\s*\d+(?:[.,]\d+)?\s*g\s*\)/.test(nm)
+    ? nm.replace(/\(\s*\d+(?:[.,]\d+)?\s*g\s*\)/, `(${Math.round((out.grams ?? out.g ?? 0))}g)`)
+    : `${nm} (½)`;
+  return out;
+}
+
 function AddFoodModal({mealId, mealLabel, savedFoods, profile, onAdd, onSaveToLib, onDeleteSaved, onClose, initialQuery=""}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
@@ -3578,7 +3593,7 @@ function AddFoodModal({mealId, mealLabel, savedFoods, profile, onAdd, onSaveToLi
                     return (
                       <div key={i} className="sr"
                         onClick={()=>{items.forEach(f=>onAdd(f));}}
-                        style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                        style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
                         <div>
                           <div style={{fontSize:13,fontWeight:500,color:G.crm,marginBottom:2}}>
                             {combo.name}
@@ -3587,7 +3602,14 @@ function AddFoodModal({mealId, mealLabel, savedFoods, profile, onAdd, onSaveToLi
                             {items.length} {isEn?"items":"items"} · P:{combo.prot||0}g · {combo.cal||0} kcal
                           </div>
                         </div>
-                        <span style={{color:G.terra,fontSize:12}}>{isEn?"+All":"+Todo"}</span>
+                        <div style={{display:"flex",alignItems:"center",gap:10}}>
+                          <button
+                            onClick={e=>{e.stopPropagation(); items.forEach(f=>onAdd(halfItem(f)));}}
+                            style={{background:"none",border:`1px solid ${G.terra}`,borderRadius:8,color:G.terra,fontSize:12,padding:"3px 8px",cursor:"pointer"}}>
+                            {isEn?"+½":"+½"}
+                          </button>
+                          <span style={{color:G.terra,fontSize:12}}>{isEn?"+All":"+Todo"}</span>
+                        </div>
                       </div>
                     );
                   })}
@@ -3604,6 +3626,7 @@ function AddFoodModal({mealId, mealLabel, savedFoods, profile, onAdd, onSaveToLi
                         onClick={()=>{
                           const g = item.grams || 100;
                           setPicker({
+                            g, u: isEn?"portion":"porción", _half: true,
                             n: item.name || fav.name,
                             k: Math.round((item.k||item.calories||0)*100/g),
                             p: (item.p||item.protein||0)*100/g,
