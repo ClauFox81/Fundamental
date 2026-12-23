@@ -2651,7 +2651,7 @@ function Ring({val,max,color,label,size=64}) {
   const isKcal = label==="Kcal";
   const valDisplay = isKcal ? Math.round(val) : Math.round(val)+"g";
   return (
-    <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+    <div style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:3,width:size}}>
       <div style={{position:"relative",width:size,height:size}}>
         <svg width={size} height={size} style={{transform:"rotate(-90deg)",display:"block"}}>
           <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={G.bor} strokeWidth="5"/>
@@ -2668,7 +2668,7 @@ function Ring({val,max,color,label,size=64}) {
             fontWeight:500,marginTop:1}}>{pctNum}%</span>
         </div>
       </div>
-      <span style={{fontSize:11,color:G.sft,textTransform:"uppercase",letterSpacing:"0.07em"}}>{label}</span>
+      <span style={{fontSize:11,color:G.sft,textTransform:"uppercase",letterSpacing:"0.03em",whiteSpace:"nowrap"}}>{label}</span>
       <span style={{fontSize:11,color:G.mtx}}>/{max}{isKcal?"":"g"}</span>
     </div>
   );
@@ -2698,7 +2698,7 @@ function Picker({item, mealLabel, onAdd, onClose}) {
         <div style={{fontSize:15,fontWeight:500,color:G.crm,marginBottom:2}}>{isEn?(item.n_en||item.n||item.name):(item.n||item.name)}</div>
         <div style={{fontSize:11,color:G.sft,marginBottom:14}}>{item.pp&&item.g?(isEn?`values per portion (${item.g}g)`:`valores por porción (${item.g}g)`):(isEn?"values per 100g reference":"valores por 100g de referencia")}</div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:6,background:G.sur,borderRadius:10,padding:12,marginBottom:14}}>
-          {[["P",item.p??item.protein,G.acc],["C",item.c??item.carbs,G.grn],[isEn?"F":"G",item.f??item.fat,"#7A9E8A"],["kcal",item.k??item.calories,G.sft],["fi",item.fi??item.fiber??0,"#D4A853"]].map(([l,v,col])=>(
+          {[[isEn?"Protein":"Proteína",item.p??item.protein,G.acc],[isEn?"Carbs":"Carbos",item.c??item.carbs,G.grn],[isEn?"Fat":"Grasa",item.f??item.fat,"#7A9E8A"],["kcal",item.k??item.calories,G.sft],[isEn?"Fiber":"Fibra",item.fi??item.fiber??0,"#D4A853"]].map(([l,v,col])=>(
             <div key={l} style={{textAlign:"center"}}>
               <div style={{fontSize:12,fontWeight:600,color:col}}>{Math.round(v)}</div>
               <div style={{fontSize:11,color:G.mtx,marginTop:1}}>{l}</div>
@@ -2715,7 +2715,7 @@ function Picker({item, mealLabel, onAdd, onClose}) {
           <div style={{background:"rgba(90,122,98,.08)",border:"1px solid rgba(90,122,98,.25)",borderRadius:10,padding:12,marginBottom:14}}>
             <div style={{fontSize:11,color:G.grn,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>{isEn?`For ${amt}g`:`Para ${amt}g`}</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:6}}>
-              {[["P",sc.protein,G.acc],["C",sc.carbs,G.grn],[isEn?"F":"G",sc.fat,"#7A9E8A"],["kcal",sc.calories,G.sft],["fi",sc.fiber,"#D4A853"]].map(([l,v,col])=>(
+              {[[isEn?"Protein":"Proteína",sc.protein,G.acc],[isEn?"Carbs":"Carbos",sc.carbs,G.grn],[isEn?"Fat":"Grasa",sc.fat,"#7A9E8A"],["kcal",sc.calories,G.sft],[isEn?"Fiber":"Fibra",sc.fiber,"#D4A853"]].map(([l,v,col])=>(
                 <div key={l} style={{textAlign:"center"}}>
                   <div style={{fontSize:14,fontWeight:600,color:col}}>{v}</div>
                   <div style={{fontSize:11,color:G.mtx,marginTop:1}}>{l}</div>
@@ -3559,7 +3559,7 @@ function AddFoodModal({mealId, mealLabel, savedFoods, profile, onAdd, onSaveToLi
                           background:"rgba(200,132,90,.15)",color:G.sft,fontWeight:600,flexShrink:0}}>{isEn?"Treat":"Gozo"}</span>}
                       </div>
                       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                        {[["P",r.p,G.acc],["C",r.c,G.grn],[isEn?"F":"G",r.f,"#7A9E8A"],["kcal",r.k,G.sft],["fi",r.fi||0,"#D4A853"]].map(([l,v,col])=>(
+                        {[[isEn?"Protein":"Proteína",r.p,G.acc],[isEn?"Carbs":"Carbos",r.c,G.grn],[isEn?"Fat":"Grasa",r.f,"#7A9E8A"],["kcal",r.k,G.sft],[isEn?"Fiber":"Fibra",r.fi||0,"#D4A853"]].map(([l,v,col])=>(
                           <span key={l} style={{fontSize:11,color:G.mtx}}>{l}: <strong style={{color:col}}>{Math.round(v)}</strong></span>
                         ))}
                         <span style={{fontSize:11,color:G.mtx,marginLeft:"auto"}}>{r.pp&&r.g?(isEn?`per portion (${r.g}g)`:`por porción (${r.g}g)`):(isEn?"per 100g":"por 100g")}</span>
@@ -6455,15 +6455,15 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
           {/* Macro circles — white card below */}
           <div style={{background:G.card,border:`1px solid ${G.bor}`,borderRadius:14,
             padding:"14px 12px",marginBottom:14}}>
-            <div style={{display:"flex",justifyContent:"space-around",flexWrap:"wrap",gap:6}}>
+            <div style={{display:"flex",justifyContent:"space-around",flexWrap:"wrap",gap:2}}>
               {(()=>{
                 const planDayType3 = GYM[planGymDay]?.dt || "rest";
                 const tg3 = calcTargets(profile, planDayType3, calcAvgSleep(sleepLog||{}));
                 const pt3 = totals(planMeals);
                 return [
-                  ["P",Math.round(pt3.p),tg3.protein,"#C68B77"],
-                  ["C",Math.round(pt3.c),tg3.carbs,"#5A7A62"],
-                  ["G",Math.round(pt3.f),tg3.fat,"#D4A853"],
+                  [isEn?"Protein":"Proteína",Math.round(pt3.p),tg3.protein,"#C68B77"],
+                  [isEn?"Carbs":"Carbos",Math.round(pt3.c),tg3.carbs,"#5A7A62"],
+                  [isEn?"Fat":"Grasa",Math.round(pt3.f),tg3.fat,"#D4A853"],
                   [isEn?"Fiber":"Fibra",Math.round(pt3.fi),tg3.fiber||25,"#7A9A82"],
                   ["Kcal",Math.round(pt3.k),tg3.calories,"#7A9A82"]
                 ].map(([label,val,max,color])=>(
@@ -6510,7 +6510,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                     <div style={{display:"flex",alignItems:"center",gap:10}}>
                       {mf.length>0&&<div style={{textAlign:"right"}}>
                         <div style={{fontSize:14,color:G.crm,fontWeight:600}}>{Math.round(mt.k)} kcal</div>
-                        <div style={{fontSize:12,color:G.sft,marginTop:1}}>{Math.round(mt.p)}P·{Math.round(mt.c)}C·{Math.round(mt.f)}G</div>
+                        <div style={{fontSize:12,color:G.sft,marginTop:1}}>{Math.round(mt.p)}P·{Math.round(mt.c)}C·{Math.round(mt.f)}{isEn?"F":"G"}</div>
                       </div>}
                       <span style={{color:G.mtx,display:"inline-block",
                         transform:isOpen?"rotate(180deg)":"",transition:"transform .2s"}}>⌄</span>
@@ -6532,7 +6532,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                             <div style={{flex:1,minWidth:0}}>
                               <div className="ell" style={{fontSize:13,fontWeight:500,color:G.crm}}>{food.name}</div>
                               <div style={{fontSize:11,color:G.sft,marginTop:2}}>
-                                {Math.round(food.protein||food.p||0)}P·{Math.round(food.carbs||food.c||0)}C·{Math.round(food.fat||food.f||0)}G·<strong style={{color:G.txt}}>{Math.round(food.calories||food.k||0)}kcal</strong>
+                                {Math.round(food.protein||food.p||0)}P·{Math.round(food.carbs||food.c||0)}C·{Math.round(food.fat||food.f||0)}{isEn?"F":"G"}·<strong style={{color:G.txt}}>{Math.round(food.calories||food.k||0)}kcal</strong>
                               </div>
                             </div>
                             <button onClick={()=>delPlanFood(meal.id,food.id)}
@@ -6643,7 +6643,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                       </div>
                     </div>
                     <div style={{display:"flex",alignItems:"center",gap:10}}>
-                      {mf.length>0&&<div style={{textAlign:"right"}}><div style={{fontSize:14,color:G.crm,fontWeight:600}}>{Math.round(mt.k)} kcal</div><div style={{fontSize:12,color:G.sft,marginTop:1}}>{Math.round(mt.p)}P·{Math.round(mt.c)}C·{Math.round(mt.f)}G</div></div>}
+                      {mf.length>0&&<div style={{textAlign:"right"}}><div style={{fontSize:14,color:G.crm,fontWeight:600}}>{Math.round(mt.k)} kcal</div><div style={{fontSize:12,color:G.sft,marginTop:1}}>{Math.round(mt.p)}P·{Math.round(mt.c)}C·{Math.round(mt.f)}{isEn?"F":"G"}</div></div>}
                       <span style={{color:G.mtx,display:"inline-block",transform:isOpen?"rotate(180deg)":"",transition:"transform .2s"}}>⌄</span>
                     </div>
                   </div>
@@ -6673,7 +6673,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                           <div key={food.id} className="frow">
                             <div style={{flex:1,minWidth:0}}>
                               <div className="ell" style={{fontSize:13,fontWeight:500,color:G.crm}}>{food.name}</div>
-                              <div style={{fontSize:11,color:G.sft,marginTop:2}}>{Math.round(food.protein)}P·{Math.round(food.carbs)}C·{Math.round(food.fat)}G·<strong style={{color:G.txt}}>{Math.round(food.calories)}kcal</strong>{food.fiber>0?`·${Math.round(food.fiber)}fi`:""}</div>
+                              <div style={{fontSize:11,color:G.sft,marginTop:2}}>{Math.round(food.protein)}P·{Math.round(food.carbs)}C·{Math.round(food.fat)}{isEn?"F":"G"}·<strong style={{color:G.txt}}>{Math.round(food.calories)}kcal</strong>{food.fiber>0?`·${Math.round(food.fiber)}g ${isEn?"fiber":"fibra"}`:""}</div>
                             </div>
                             <button onClick={()=>delFood(meal.id,food.id)} style={{background:"none",border:"none",cursor:"pointer",color:G.mtx,fontSize:16,padding:"4px 8px"}}>×</button>
                           </div>
@@ -6687,10 +6687,10 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
             })}
             <div className="card" style={{marginTop:6}}>
               <div style={{fontSize:11,color:G.sft,letterSpacing:"0.12em",fontWeight:600,textTransform:"uppercase",marginBottom:14}}>{isEn?"Day summary":"Resumen del día"}</div>
-              <div style={{display:"flex",justifyContent:"space-around",flexWrap:"wrap",gap:8,marginBottom:16}}>
+              <div style={{display:"flex",justifyContent:"space-around",flexWrap:"wrap",gap:2,marginBottom:16}}>
                 {(isEn
-                  ? [["Prot",rt.p,tgt.protein,"#C68B77"],["Carbs",rt.c,tgt.carbs,"#5A7A62"],["Fat",rt.f,tgt.fat,"#D4A853"],["Fiber",rt.fi,tgt.fiber||25,"#7A9A82"],["Kcal",rt.k,tgt.calories,"#6B8A72"]]
-                  : [["Prot",rt.p,tgt.protein,"#C68B77"],["Carbs",rt.c,tgt.carbs,"#5A7A62"],["Grasas",rt.f,tgt.fat,"#D4A853"],["Fibra",rt.fi,tgt.fiber||25,"#7A9A82"],["Kcal",rt.k,tgt.calories,"#6B8A72"]]
+                  ? [["Protein",rt.p,tgt.protein,"#C68B77"],["Carbs",rt.c,tgt.carbs,"#5A7A62"],["Fat",rt.f,tgt.fat,"#D4A853"],["Fiber",rt.fi,tgt.fiber||25,"#7A9A82"],["Kcal",rt.k,tgt.calories,"#6B8A72"]]
+                  : [["Proteína",rt.p,tgt.protein,"#C68B77"],["Carbos",rt.c,tgt.carbs,"#5A7A62"],["Grasa",rt.f,tgt.fat,"#D4A853"],["Fibra",rt.fi,tgt.fiber||25,"#7A9A82"],["Kcal",rt.k,tgt.calories,"#6B8A72"]]
                 ).map(m=>(
                   <Ring key={m[0]} val={m[1]} max={m[2]} color={m[3]} label={m[0]}/>
                 ))}
@@ -8026,7 +8026,7 @@ function RecetasScreen() {
               <span id={`rec_btn_${i}`} style={{color:G.mtx,fontSize:20,flexShrink:0,marginLeft:8}}>+</span>
             </div>
             <div style={{display:"flex",gap:10}}>
-              {[["P",r.p,G.acc],["C",r.c,G.grn],["G",r.f,"#7A9E8A"],["kcal",r.cal,G.sft]].map(([l,v,col])=>(
+              {[["Proteína",r.p,G.acc],["Carbos",r.c,G.grn],["Grasa",r.f,"#7A9E8A"],["kcal",r.cal,G.sft]].map(([l,v,col])=>(
                 <span key={l} style={{fontSize:11,color:G.mtx}}>{l} <strong style={{color:col}}>{v}</strong></span>
               ))}
             </div>
@@ -8050,7 +8050,7 @@ function RecetasScreen() {
               <div style={{fontSize:12,color:G.sft,lineHeight:1.6}}>{r.tip}</div>
             </div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:6,background:G.sur,borderRadius:10,padding:12}}>
-              {[["P",r.p,G.acc],["C",r.c,G.grn],["G",r.f,"#7A9E8A"],["kcal",r.cal,G.sft],["fi",r.fi,"#D4A853"]].map(([l,v,col])=>(
+              {[["Proteína",r.p,G.acc],["Carbos",r.c,G.grn],["Grasa",r.f,"#7A9E8A"],["kcal",r.cal,G.sft],["Fibra",r.fi,"#D4A853"]].map(([l,v,col])=>(
                 <div key={l} style={{textAlign:"center"}}>
                   <div style={{fontSize:13,fontWeight:600,color:col}}>{v}</div>
                   <div style={{fontSize:11,color:G.mtx,marginTop:2}}>{l}</div>
@@ -18499,9 +18499,9 @@ function MisCombosView({meals, setMeals, savedFoods, setSavedFoods, profile}) {
             borderRadius:12,padding:"10px 14px",display:"flex",gap:16,flexWrap:"wrap"}}>
             {[
               ["kcal", comboItems.reduce((a,i)=>a+(+(i.k??i.calories??0)),0), ""],
-              ["P",    comboItems.reduce((a,i)=>a+(+(i.p??i.protein??0)),0),  "g"],
-              ["C",    comboItems.reduce((a,i)=>a+(+(i.c??i.carbs??0)),0),    "g"],
-              ["G",    comboItems.reduce((a,i)=>a+(+(i.f??i.fat??0)),0),      "g"],
+              [isEn?"Protein":"Proteína", comboItems.reduce((a,i)=>a+(+(i.p??i.protein??0)),0),  "g"],
+              [isEn?"Carbs":"Carbos", comboItems.reduce((a,i)=>a+(+(i.c??i.carbs??0)),0),    "g"],
+              [isEn?"Fat":"Grasa", comboItems.reduce((a,i)=>a+(+(i.f??i.fat??0)),0),      "g"],
             ].map(([l,v,unit])=>(
               <div key={l} style={{textAlign:"center"}}>
                 <div style={{fontSize:14,fontWeight:600,color:G.grn}}>
