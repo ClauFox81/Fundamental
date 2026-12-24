@@ -3911,6 +3911,7 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
   // ── Peso / tendencia ──
   const [weightLog, setWeightLog] = useState([]);
   const [showAddWeight, setShowAddWeight] = useState(false);
+  const [showAllWeights, setShowAllWeights] = useState(false);
   const [newWeightVal, setNewWeightVal] = useState("");
   const [newWeightNote, setNewWeightNote] = useState("");
   const [alsoUpdateProfile, setAlsoUpdateProfile] = useState(true);
@@ -4239,8 +4240,8 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
             </div>
           )}
 
-          {weightLog.slice().reverse().slice(0,8).map((e,i,arr)=>{
-            const prev = arr[i+1];
+          {weightLog.slice().reverse().slice(0,showAllWeights?undefined:8).map((e,i)=>{
+            const prev = weightLog[weightLog.length-2-i];
             const delta = prev ? +(e.weight-prev.weight).toFixed(1) : null;
             return (
               <div key={e.date} style={{display:"flex",justifyContent:"space-between",alignItems:"center",
@@ -4261,6 +4262,13 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
               </div>
             );
           })}
+          {weightLog.length>8 && (
+            <button className="bgh" style={{fontSize:12,width:"100%",marginTop:12}} onClick={()=>setShowAllWeights(v=>!v)}>
+              {showAllWeights
+                ? (isEn?"Show fewer":"Ver menos")
+                : (isEn?`See all (${weightLog.length})`:`Ver todos (${weightLog.length})`)}
+            </button>
+          )}
         </div>
 
         {weightLog.length>=2 && (()=>{
