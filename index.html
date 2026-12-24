@@ -7180,6 +7180,7 @@ function RestTimer({suggestedSecs}) {
   const [done, setDone] = useState(false);
   const intervalRef = useRef(null);
   const totalRef = useRef(secs);
+  const endRef = useRef(0);
 
   const start = (s) => {
     if(intervalRef.current) clearInterval(intervalRef.current);
@@ -7188,18 +7189,20 @@ function RestTimer({suggestedSecs}) {
     setRemaining(s);
     setDone(false);
     setActive(true);
-    intervalRef.current = setInterval(()=>{
-      setRemaining(r=>{
-        if(r<=1){
-          clearInterval(intervalRef.current);
-          setDone(true);
-          setActive(false);
-          if(navigator.vibrate) navigator.vibrate([200,100,200]);
-          return 0;
-        }
-        return r-1;
-      });
-    },1000);
+    // Cuenta contra la hora real: si el celular se bloquea, al volver muestra lo que de verdad falta
+    endRef.current = Date.now() + s*1000;
+    intervalRef.current = setInterval(tick,250);
+  };
+
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((endRef.current - Date.now())/1000));
+    setRemaining(left);
+    if(left<=0){
+      clearInterval(intervalRef.current);
+      setDone(true);
+      setActive(false);
+      if(navigator.vibrate) navigator.vibrate([200,100,200]);
+    }
   };
 
   const stop = () => {
@@ -7239,7 +7242,7 @@ function RestTimer({suggestedSecs}) {
       </svg>
       <div>
         <div style={{fontSize:13,fontWeight:600,color:G.crm}}>{isEn?"Resting":"Descansando"}</div>
-        <div style={{fontSize:11,color:G.sft}}>{Math.ceil(remaining/60)}:{String(remaining%60).padStart(2,"0")} {isEn?"remaining":"restante"}</div>
+        <div style={{fontSize:11,color:G.sft}}>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")} {isEn?"remaining":"restante"}</div>
       </div>
       <button onClick={stop} style={{marginLeft:"auto",fontSize:11,color:G.mtx,
         background:"transparent",border:"none",cursor:"pointer",padding:"4px 8px"}}>✕</button>
