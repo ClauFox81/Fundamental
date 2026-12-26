@@ -19869,7 +19869,7 @@ const audioPut = async(k,v)=>{ const db=await _audioDB(); return new Promise((re
 const audioDel = async(k)=>{ const db=await _audioDB(); return new Promise((res,rej)=>{ const q=db.transaction("rec","readwrite").objectStore("rec").delete(k); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); };
 const _hashTxt = (t)=>{ let h=0; for(let i=0;i<t.length;i++){ h=((h<<5)-h)+t.charCodeAt(i); h|=0; } return String(h); };
 
-function VoiceRecorder({recKey, texts, isEn, light}){
+function VoiceRecorder({recKey, texts, isEn, light, oldKeys, project}){
   const [rec,setRec]=useState(null);        // {blob, hash, type, secs}
   const [state,setState]=useState("idle");  // idle | recording | playing
   const [secs,setSecs]=useState(0);
@@ -19883,9 +19883,17 @@ function VoiceRecorder({recKey, texts, isEn, light}){
   const hash=_hashTxt((texts||[]).filter(Boolean).join("|"));
   useEffect(()=>{
     let alive=true;
-    audioGet(recKey).then(v=>{ if(alive) setRec(v); }).catch(()=>{});
+    (async()=>{
+      let v=await audioGet(recKey);
+      // Antes, lo que se grababa en la pantalla de la Visión se guardaba como si fuera del proyecto: se copia a su lugar, sin borrar nada.
+      if(!v&&oldKeys&&localStorage.getItem("fund_voice_moved")!=="1"){
+        for(const k of oldKeys){ const o=await audioGet(k); if(o){ v={...o,hash}; await audioPut(recKey,v); break; } }
+      }
+      if(oldKeys&&oldKeys.length) localStorage.setItem("fund_voice_moved","1");
+      if(alive) setRec(v);
+    })().catch(()=>{});
     return ()=>{ alive=false; };
-  },[recKey]);
+  },[recKey,(oldKeys||[]).join()]);
   const cleanup=()=>{
     clearInterval(timerRef.current);
     try{ if(streamRef.current) streamRef.current.getTracks().forEach(t=>t.stop()); }catch(e){}
@@ -19973,7 +19981,7 @@ function VoiceRecorder({recKey, texts, isEn, light}){
           </div>
           {stale && (
             <div style={{fontSize:11,color:"rgba(212,168,83,0.8)",textAlign:"center",marginTop:6,lineHeight:1.5}}>
-              {isEn?"Your vision changed since you recorded this. Re-record to match.":"Tu visión cambió desde que grabaste esto. Regraba para que coincida."}
+              {project?(isEn?"This project changed since you recorded it. Re-record to match.":"Este proyecto cambió desde que lo grabaste. Regraba para que coincida."):(isEn?"Your vision changed since you recorded this. Re-record to match.":"Tu visión cambió desde que grabaste esto. Regraba para que coincida.")}
             </div>
           )}
         </div>
@@ -19989,7 +19997,7 @@ function VoiceRecorder({recKey, texts, isEn, light}){
 }
 
 // ── LECTOR EN VOZ ALTA (visión, declaraciones, proyecto) ───────
-function ListenButton({texts, isEn, light}){
+function ListenButton({texts, isEn, light, project}){
   const [playing,setPlaying]=useState(false);
   const tokenRef=React.useRef(0);
   useEffect(()=>()=>{ tokenRef.current++; stopCue(); },[]);
@@ -20030,7 +20038,7 @@ function ListenButton({texts, isEn, light}){
       style={{width:"100%",background:playing?"rgba(198,139,119,0.28)":(light?"#FFFFFF":"rgba(212,160,144,0.08)"),
         border:light?"1px solid rgba(198,139,119,0.7)":"1px solid rgba(212,160,144,0.35)",borderRadius:14,padding:"12px",
         fontSize:13,fontWeight:light?500:400,color:light?"#3A2A22":"#F9F5F0",cursor:"pointer",marginBottom:16,letterSpacing:"0.03em"}}>
-      {playing?(isEn?"■ Stop":"■ Detener"):(isEn?"Listen to my vision":"Escuchar mi visión")}
+      {playing?(isEn?"■ Stop":"■ Detener"):project?(isEn?"Listen to my project":"Escuchar mi proyecto"):(isEn?"Listen to my vision":"Escuchar mi visión")}
     </button>
   );
 }
@@ -20328,13 +20336,10 @@ Responde SOLO la pregunta, sin comillas ni explicación.`;
           </div>
 
           {(()=>{
-            const sp=proyectos.find(p=>p.id===selectedProjForRitual);
-            const tx=[
-              ...(sp ? [sp.afirmacion, sp.vision, sp.visualizacion] : [manif?.vision]),
-              ...(manif?.declaraciones||[])
-            ];
+            // La voz de esta pantalla es siempre la de la Visión. La de cada proyecto se graba y se oye en su ritual.
+            const tx=[manif?.vision, ...(manif?.declaraciones||[])];
             return (<>
-              <VoiceRecorder light isEn={isEn} recKey={sp?("proj:"+sp.id):"personal"} texts={tx}/>
+              <VoiceRecorder light isEn={isEn} recKey="personal" oldKeys={[selectedProjForRitual,...proyectos.map(p=>p.id)].filter(Boolean).map(id=>"proj:"+id)} texts={tx}/>
               <ListenButton light isEn={isEn} texts={tx}/>
             </>);
           })()}
@@ -20522,11 +20527,11 @@ Responde SOLO la pregunta, sin comillas ni explicación.`;
           {isEn?"Read this. Feel it as real.":"Lee esto. Siéntelo como real."}
         </div>
 
-        <VoiceRecorder isEn={isEn} recKey={activeProj?("proj:"+activeProj.id):"personal"} texts={[
+        <VoiceRecorder key={activeProj?activeProj.id:"personal"} project={!!activeProj} isEn={isEn} recKey={activeProj?("proj:"+activeProj.id):"personal"} texts={[
           ...(activeProj ? [activeProj.afirmacion, activeProj.vision, activeProj.visualizacion] : [manif?.vision]),
           ...(manif?.declaraciones||[])
         ]}/>
-        <ListenButton isEn={isEn} texts={[
+        <ListenButton project={!!activeProj} isEn={isEn} texts={[
           ...(activeProj ? [activeProj.afirmacion, activeProj.vision, activeProj.visualizacion] : [manif?.vision]),
           ...(manif?.declaraciones||[])
         ]}/>
