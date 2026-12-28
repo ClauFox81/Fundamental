@@ -1962,6 +1962,20 @@ function searchDB(q) {
   }).filter(r=>r.s>0).sort((a,b)=>b.s-a.s).slice(0,15).map(r=>({...r.x,_g:grams}));
 }
 
+// Hora de la comida: vacía se ve como "+ hora" (el iPhone deja en blanco un input de hora sin valor).
+// El input siempre está montado: vacío queda transparente encima del texto, para que el toque abra el selector.
+function MealTimeField({value,onSet,isEn}) {
+  return (<div onClick={e=>e.stopPropagation()} style={{display:"flex",alignItems:"center",gap:8}}>
+    <div style={{position:"relative",display:"inline-flex",alignItems:"center",minHeight:30}}>
+      {!value&&<span aria-hidden="true" style={{fontSize:12,color:G.sft,padding:"4px 2px"}}>{isEn?"+ time":"+ hora"}</span>}
+      <input type="time" value={value} aria-label={isEn?"Meal time":"Hora de la comida"} onChange={e=>onSet(e.target.value)}
+        style={value?{border:`1px solid ${G.terra}`,borderRadius:8,padding:"4px 8px",fontSize:12,color:G.terra,background:"transparent",outline:"none",width:100}
+          :{position:"absolute",inset:0,width:"100%",height:"100%",opacity:0,border:"none",padding:0,margin:0,cursor:"pointer"}}/>
+    </div>
+    {value&&<button aria-label={isEn?"Clear time":"Quitar hora"} onClick={()=>onSet("")} style={{background:"transparent",border:"none",color:G.mtx,cursor:"pointer",fontSize:12,padding:"6px 8px"}}>✕</button>}
+  </div>);
+}
+
 function scaleFood(item, g) {
   const isEn=(()=>{try{return (localStorage.getItem("fund_lang")||"es")==="en";}catch(e){return false;}})();
   const m=g/(item.pp&&item.g?item.g:100);
@@ -6535,11 +6549,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                     <div style={{borderTop:`1px solid ${G.bor}`,padding:"0 16px"}}>
                       {/* Hour input */}
                       <div style={{padding:"8px 0",borderBottom:`1px solid ${G.bor}`,marginBottom:6,display:"flex",alignItems:"center",gap:8}}>
-                        <input type="time" value={mealTimes[meal.id]||""}
-                          onChange={e=>{e.stopPropagation();const nt={...mealTimes,[meal.id]:e.target.value};setMealTimes(nt);save("meal_times:"+localDateStr(),nt);}}
-                          onClick={e=>e.stopPropagation()}
-                          style={{border:`1px solid ${mealTimes[meal.id]?G.terra:G.bor}`,borderRadius:8,padding:"4px 8px",fontSize:12,color:mealTimes[meal.id]?G.terra:G.sft,background:"transparent",outline:"none",width:100}}/>
-                        {mealTimes[meal.id]&&(<button onClick={e=>{e.stopPropagation();const nt={...mealTimes,[meal.id]:""};setMealTimes(nt);save("meal_times:"+localDateStr(),nt);}} style={{background:"transparent",border:"none",color:G.mtx,cursor:"pointer",fontSize:12}}>✕</button>)}
+                        <MealTimeField value={mealTimes[meal.id]||""} onSet={v=>{const nt={...mealTimes,[meal.id]:v};setMealTimes(nt);save("meal_times:"+localDateStr(),nt);}} isEn={isEn}/>
                       </div>
                       {mf.length===0            ? <div style={{padding:"14px 0",textAlign:"center",color:G.sft,fontSize:13}}>{isEn?"Not planned yet":"Sin planear aún"}</div>
                         : mf.map(food=>(
@@ -6667,21 +6677,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
                       {/* Hour input */}
                       <div style={{padding:"8px 0",borderBottom:`1px solid ${G.bor}`,marginBottom:6,
                         display:"flex",alignItems:"center",gap:8}}>
-                        <input
-                          type="time"
-                          value={mealTimes[meal.id]||""}
-                          onChange={e=>{e.stopPropagation();const newTimes={...mealTimes,[meal.id]:e.target.value};setMealTimes(newTimes);save("meal_times:"+localDateStr(),newTimes);}}
-                          onClick={e=>e.stopPropagation()}
-                          placeholder="--:--"
-                          style={{border:`1px solid ${mealTimes[meal.id]?G.terra:G.bor}`,borderRadius:8,
-                            padding:"4px 8px",fontSize:12,color:mealTimes[meal.id]?G.terra:G.sft,
-                            background:"transparent",outline:"none",width:100}}/>
-                        {mealTimes[meal.id]&&(
-                          <button onClick={e=>{e.stopPropagation();const newTimes={...mealTimes,[meal.id]:""};setMealTimes(newTimes);save("meal_times:"+localDateStr(),newTimes);}}
-                            style={{background:"transparent",border:"none",color:G.mtx,cursor:"pointer",fontSize:12}}>
-                            ✕
-                          </button>
-                        )}
+                        <MealTimeField value={mealTimes[meal.id]||""} onSet={v=>{const nt={...mealTimes,[meal.id]:v};setMealTimes(nt);save("meal_times:"+localDateStr(),nt);}} isEn={isEn}/>
                       </div>
                       {mf.length===0?<div style={{padding:"14px 0",textAlign:"center",color:G.sft,fontSize:13}}>{isEn?"Nothing logged yet":"Nada registrado aún"}</div>
                         :mf.map(food=>(
