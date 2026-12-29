@@ -210,6 +210,9 @@ const fetchWithTimeout = async (url, opts={}, ms=25000) => {
 // Healing Labs escondidos (dic 2026). El contenido y los registros siguen guardados:
 // para volver a mostrarlos, cambiar a true.
 const LABS_ON = false;
+// Suplementos escondidos (dic 2026): dependen del contexto médico de cada persona y la app
+// no debe recomendarlos. Los registros del celular siguen guardados.
+const SUPPS_ON = false;
 
 const G = {
   bg:"#F9F7F2", sur:"#FFFFFF", card:"#FFFFFF", bor:"rgba(0,0,0,0.055)",
@@ -6068,7 +6071,7 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
       </div>
 
       {/* ── SUPLEMENTOS REMINDER (al final; se oculta cuando ya los tomaste) ── */}
-      <SuppsReminderCard profile={profile} onNavigate={onNavigate}/>
+      {SUPPS_ON&&<SuppsReminderCard profile={profile} onNavigate={onNavigate}/>}
 
     </div>
   );
@@ -7905,7 +7908,7 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
         </div>
       )}
 
-      {view==="supps"&&(
+      {SUPPS_ON&&view==="supps"&&(
         <div className="fi">
           {(()=>{
             const sp=SUPPS(profile, isEn);
@@ -10789,7 +10792,7 @@ function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigat
         msg:isEn
           ?`You've had ${stressCount} days in a stressed or controlling state, averaging ${avgSleep.toFixed(1)}h of sleep. Elevated cortisol retains water and slows digestion. It's not a setback — it's chemistry.`
           :"Llevas "+stressCount+" días en estado de estrés o control, con sueño promedio de "+avgSleep.toFixed(1)+"h. El cortisol elevado retiene agua y ralentiza la digestión. No es un retroceso — es química.",
-        accion:isEn?"300mg magnesium glycinate before bed + 4-7-8 breathing protocol. The nervous system regulates within 48h.":"Magnesio glicinato 300mg antes de dormir + protocolo de respiración 4-7-8. El sistema nervioso se regula en 48h."});
+        accion:isEn?"Tonight, try a few rounds of 4-7-8 breathing before bed and put the phone away an hour earlier.":"Esta noche, unas rondas de respiración 4-7-8 antes de dormir y el celular lejos una hora antes."});
     }
 
     // Trigger: Espejo de la piel (coherencia ≥75% por 5 días + piel luminosa)
@@ -12275,10 +12278,8 @@ function SleepScreen({profile}) {
         ].filter(Boolean),
         protocolo: [
           {ic:"", title:"Snack antes de dormir", desc:"Mantequilla de maní + avena o yogurt griego. La glucosa estable en madrugada evita que el cortisol se dispare como mecanismo de emergencia."},
-          {ic:"", title:"Magnesio glicinato 300mg", desc:"Tómalo 45 min antes de acostarte. El magnesio regula el cortisol y activa el GABA — el neurotransmisor del 'apaga la mente'."},
           {ic:"", title:"Sin pantallas 60 min antes", desc:"La luz azul suprime la melatonina y mantiene el cortisol elevado. No es un mito — es fisiología."},
           {ic:"", title:"Temperatura del cuarto", desc:"El cuerpo necesita bajar su temperatura para consolidar el sueño profundo. 18-20°C es el rango óptimo."},
-          isPeri ? {ic:"", title:"Ashwagandha (adaptógeno)", desc:"Reduce el cortisol basal de forma consistente en mujeres perimenopáusicas. 300-600mg con la cena. Consulta con tu médico."} : null,
           {ic:"", title:"Horario consistente", desc:"El cuerpo regula el cortisol por ritmo circadiano. Acostarte y levantarte a la misma hora — incluso fines de semana — es la intervención más potente."},
           isSmoker ? {ic:"", title:"Último cigarrillo", desc:"Mínimo 2 horas antes de dormir. La nicotina tiene vida media de ~2 horas y mantiene el sistema nervioso en alerta."} : null,
         ].filter(Boolean),
@@ -12299,7 +12300,6 @@ function SleepScreen({profile}) {
         protocolo: [
           {ic:"", title:"Cuarto fresco (17-19°C)", desc:"La temperatura más baja que el cuerpo tolera cómodamente. Un ventilador ayuda."},
           {ic:"", title:"Cena ligera", desc:"Las comidas pesadas antes de dormir elevan la temperatura corporal y amplifican los flashes."},
-          {ic:"", title:"Vitamina E + Omega-3", desc:"Reducen la frecuencia e intensidad de los flashes en varios estudios. No reemplazan la terapia hormonal si es necesaria."},
           {ic:"", title:"Consulta médica", desc:"Si los flashes son frecuentes e intensos, la terapia hormonal sustitutiva (THS) es la intervención más efectiva disponible."},
         ].filter(Boolean),
       };
@@ -12330,7 +12330,7 @@ function SleepScreen({profile}) {
       explanation: "Selecciona el patrón de tu despertar para obtener un análisis más específico.",
       factores: [],
       protocolo: [
-        {ic:"", title:"Magnesio glicinato 300mg", desc:"45 min antes de dormir. Primera intervención para cualquier problema de sueño."},
+        {ic:"", title:"Una hora sin pantallas", desc:"Baja la luz y deja el celular fuera de la cama antes de dormir."},
         {ic:"", title:"Horario consistente", desc:"La misma hora de acostarte y levantarte todos los días es la base."},
       ],
     };
@@ -12404,7 +12404,7 @@ function SleepScreen({profile}) {
         </div>
 
         <textarea value={notes} onChange={e=>setNotes(e.target.value)}
-          placeholder="Notas opcionales: qué cenaste, si tomaste magnesio, nivel de estrés del día..."
+          placeholder="Notas opcionales: qué cenaste, a qué hora, nivel de estrés del día..."
           style={{width:"100%",height:68,background:G.sur,border:`1.5px solid ${G.bor}`,borderRadius:10,
             padding:"10px 14px",color:G.txt,fontSize:13,resize:"none",outline:"none",lineHeight:1.6,marginBottom:14}}/>
 
@@ -18951,7 +18951,7 @@ const LEARN_ARTICLES = [
     tag:"Recuperación",
     title:"Sueño, cortisol y composición corporal",
     preview:"Lo que pasa cuando duermes mal no se queda en el sueño.",
-    content:"El sueño no es solo descanso. Es el momento en que el cuerpo repara músculo, regula hormonas, consolida memoria y reinicia el sistema nervioso. Cuando se interrumpe, todo lo demás se desajusta — incluyendo tu composición corporal.\n\nLas fases del sueño: el sueño ocurre en ciclos de aproximadamente 90 minutos que se repiten 4 a 6 veces por noche.\n\nFase 1 — Sueño ligero. Transición entre vigilia y sueño. Fácil de interrumpir.\n\nFase 2 — Sueño estable. La temperatura baja, el ritmo cardíaco se ralentiza. El cerebro empieza a consolidar memorias. Ocupa cerca del 50% del sueño total.\n\nFase 3 — Sueño profundo. La fase más reparadora físicamente. Aquí ocurre la mayor liberación de hormona de crecimiento. El sistema inmune se fortalece y el cerebro elimina toxinas acumuladas.\n\nFase REM. El cerebro está casi tan activo como despierto. Se consolidan memorias complejas y se integra el aprendizaje.\n\nUna noche de 8 horas — lo que pasa dentro: los primeros ciclos (0:00-3:00) tienen sueño profundo dominante — máxima reparación física y pico de hormona de crecimiento. Los últimos ciclos (4:30-8:00) tienen predominio REM — procesamiento emocional, consolidación de memoria, regulación cognitiva.\n\nPor qué 5 horas no son solo menos que 8: dormir 5 horas significa perder los últimos ciclos — casi todo el REM. El cuerpo se reparó físicamente, pero el cerebro no procesó. Eso explica la niebla mental, la irritabilidad y los antojos del día siguiente. No es falta de voluntad. Es biología incompleta.\n\nEl cortisol y la composición corporal: dormir mal eleva el cortisol. El cortisol elevado cronicamente aumenta el almacenamiento de grasa abdominal, degrada masa muscular, aumenta el apetito — especialmente de azúcar y carbos simples — y reduce la sensibilidad a la insulina. Puedes comer perfectamente y entrenar todos los días, pero si duermes mal de forma crónica, los resultados serán menores de lo esperado.\n\nLo que ayuda: horario constante — acostarte y levantarte a la misma hora regula el ritmo circadiano. Oscuridad total — la melatonina se produce en ausencia de luz. Temperatura fresca — el cuerpo baja su temperatura para entrar en sueño profundo. Sin pantallas 30 minutos antes — la luz azul suprime la melatonina. Magnesio glicinato antes de dormir mejora la calidad del sueño profundo.\n\nCómo lo lee Fundamental: el registro de sueño en la Bitácora conecta con tus macros y síntomas del día siguiente. Las noches de poco sueño se reflejan en los ajustes de energía y recuperación.",
+    content:"El sueño no es solo descanso. Es el momento en que el cuerpo repara músculo, regula hormonas, consolida memoria y reinicia el sistema nervioso. Cuando se interrumpe, todo lo demás se desajusta — incluyendo tu composición corporal.\n\nLas fases del sueño: el sueño ocurre en ciclos de aproximadamente 90 minutos que se repiten 4 a 6 veces por noche.\n\nFase 1 — Sueño ligero. Transición entre vigilia y sueño. Fácil de interrumpir.\n\nFase 2 — Sueño estable. La temperatura baja, el ritmo cardíaco se ralentiza. El cerebro empieza a consolidar memorias. Ocupa cerca del 50% del sueño total.\n\nFase 3 — Sueño profundo. La fase más reparadora físicamente. Aquí ocurre la mayor liberación de hormona de crecimiento. El sistema inmune se fortalece y el cerebro elimina toxinas acumuladas.\n\nFase REM. El cerebro está casi tan activo como despierto. Se consolidan memorias complejas y se integra el aprendizaje.\n\nUna noche de 8 horas — lo que pasa dentro: los primeros ciclos (0:00-3:00) tienen sueño profundo dominante — máxima reparación física y pico de hormona de crecimiento. Los últimos ciclos (4:30-8:00) tienen predominio REM — procesamiento emocional, consolidación de memoria, regulación cognitiva.\n\nPor qué 5 horas no son solo menos que 8: dormir 5 horas significa perder los últimos ciclos — casi todo el REM. El cuerpo se reparó físicamente, pero el cerebro no procesó. Eso explica la niebla mental, la irritabilidad y los antojos del día siguiente. No es falta de voluntad. Es biología incompleta.\n\nEl cortisol y la composición corporal: dormir mal eleva el cortisol. El cortisol elevado cronicamente aumenta el almacenamiento de grasa abdominal, degrada masa muscular, aumenta el apetito — especialmente de azúcar y carbos simples — y reduce la sensibilidad a la insulina. Puedes comer perfectamente y entrenar todos los días, pero si duermes mal de forma crónica, los resultados serán menores de lo esperado.\n\nLo que ayuda: horario constante — acostarte y levantarte a la misma hora regula el ritmo circadiano. Oscuridad total — la melatonina se produce en ausencia de luz. Temperatura fresca — el cuerpo baja su temperatura para entrar en sueño profundo. Sin pantallas 30 minutos antes — la luz azul suprime la melatonina.\n\nCómo lo lee Fundamental: el registro de sueño en la Bitácora conecta con tus macros y síntomas del día siguiente. Las noches de poco sueño se reflejan en los ajustes de energía y recuperación.",
     takeaways:["El sueño profundo es cuando se libera la hormona de crecimiento","Dormir mal eleva el cortisol y aumenta la grasa abdominal","5 horas pierden casi todo el REM — el cerebro no termina de procesar","Horario constante y oscuridad total son las herramientas más poderosas"]
   },
   {
@@ -19090,7 +19090,7 @@ const LEARN_ARTICLES = [
     takeaways:["Que la glucosa suba después de comer es normal: lo importante es que baje a tiempo", "Verdura y proteína primero, carbohidratos al final: suaviza el pico", "Caminar 10 a 15 minutos después de comer baja la glucosa de forma clara", "En la perimenopausia la sensibilidad a la insulina baja: proteína, fibra, fuerza y sueño ayudan"],
     myths:["Cada pico de glucosa es peligroso", "La fruta es azúcar", "Todos necesitamos un monitor de glucosa", "Hay que tenerle miedo a los carbohidratos"]
   },
-];
+].filter(a=>SUPPS_ON||a.id!=="creatina");
 
 const LEARN_ARTICLES_EN = [
   {
@@ -19122,7 +19122,7 @@ const LEARN_ARTICLES_EN = [
     tag:"Recovery",
     title:"Sleep, cortisol, and body composition",
     preview:"What happens when you sleep badly doesn't stay in your sleep.",
-    content:"Sleep isn't just rest. It's when the body repairs muscle, regulates hormones, consolidates memory, and resets the nervous system. When it's disrupted, everything else gets thrown off — including your body composition.\n\nThe sleep stages: sleep happens in roughly 90-minute cycles that repeat 4 to 6 times a night.\n\nStage 1 — Light sleep. Transition between waking and sleep. Easy to interrupt.\n\nStage 2 — Stable sleep. Temperature drops, heart rate slows. The brain begins consolidating memories. Makes up about 50% of total sleep.\n\nStage 3 — Deep sleep. The most physically restorative stage. Here the greatest release of growth hormone happens. The immune system strengthens and the brain clears accumulated toxins.\n\nREM stage. The brain is almost as active as when awake. Complex memories are consolidated and learning is integrated.\n\nAn 8-hour night — what happens inside: the first cycles (12am-3am) are dominated by deep sleep — maximum physical repair and peak growth hormone. The last cycles (4:30am-8am) are dominated by REM — emotional processing, memory consolidation, cognitive regulation.\n\nWhy 5 hours isn't just less than 8: sleeping 5 hours means losing the last cycles — almost all the REM. The body repaired physically, but the brain didn't process. That explains the brain fog, irritability, and cravings the next day. It's not lack of willpower. It's incomplete biology.\n\nCortisol and body composition: sleeping badly raises cortisol. Chronically elevated cortisol increases abdominal fat storage, breaks down muscle mass, increases appetite — especially for sugar and simple carbs — and reduces insulin sensitivity. You can eat perfectly and train every day, but if you chronically sleep badly, your results will be smaller than expected.\n\nWhat helps: consistent schedule — going to bed and waking up at the same time regulates the circadian rhythm. Total darkness — melatonin is produced in the absence of light. Cool temperature — the body lowers its temperature to enter deep sleep. No screens 30 minutes before — blue light suppresses melatonin. Magnesium glycinate before bed improves deep sleep quality.\n\nHow Fundamental reads it: the sleep log in the Journal connects to your macros and next-day symptoms. Nights of poor sleep show up in the energy and recovery adjustments.",
+    content:"Sleep isn't just rest. It's when the body repairs muscle, regulates hormones, consolidates memory, and resets the nervous system. When it's disrupted, everything else gets thrown off — including your body composition.\n\nThe sleep stages: sleep happens in roughly 90-minute cycles that repeat 4 to 6 times a night.\n\nStage 1 — Light sleep. Transition between waking and sleep. Easy to interrupt.\n\nStage 2 — Stable sleep. Temperature drops, heart rate slows. The brain begins consolidating memories. Makes up about 50% of total sleep.\n\nStage 3 — Deep sleep. The most physically restorative stage. Here the greatest release of growth hormone happens. The immune system strengthens and the brain clears accumulated toxins.\n\nREM stage. The brain is almost as active as when awake. Complex memories are consolidated and learning is integrated.\n\nAn 8-hour night — what happens inside: the first cycles (12am-3am) are dominated by deep sleep — maximum physical repair and peak growth hormone. The last cycles (4:30am-8am) are dominated by REM — emotional processing, memory consolidation, cognitive regulation.\n\nWhy 5 hours isn't just less than 8: sleeping 5 hours means losing the last cycles — almost all the REM. The body repaired physically, but the brain didn't process. That explains the brain fog, irritability, and cravings the next day. It's not lack of willpower. It's incomplete biology.\n\nCortisol and body composition: sleeping badly raises cortisol. Chronically elevated cortisol increases abdominal fat storage, breaks down muscle mass, increases appetite — especially for sugar and simple carbs — and reduces insulin sensitivity. You can eat perfectly and train every day, but if you chronically sleep badly, your results will be smaller than expected.\n\nWhat helps: consistent schedule — going to bed and waking up at the same time regulates the circadian rhythm. Total darkness — melatonin is produced in the absence of light. Cool temperature — the body lowers its temperature to enter deep sleep. No screens 30 minutes before — blue light suppresses melatonin.\n\nHow Fundamental reads it: the sleep log in the Journal connects to your macros and next-day symptoms. Nights of poor sleep show up in the energy and recovery adjustments.",
     takeaways:["Deep sleep is when growth hormone is released","Sleeping badly raises cortisol and increases belly fat","5 hours loses almost all REM — the brain doesn't finish processing","A consistent schedule and total darkness are the most powerful tools"]
   },
   {
@@ -19261,7 +19261,7 @@ const LEARN_ARTICLES_EN = [
     takeaways:["Glucose rising after a meal is normal: what matters is that it comes back down", "Vegetables and protein first, carbs last: it softens the spike", "Walking 10 to 15 minutes after eating clearly lowers glucose", "In perimenopause insulin sensitivity drops: protein, fiber, strength and sleep help"],
     myths:["Every glucose spike is dangerous", "Fruit is just sugar", "Everyone needs a glucose monitor", "You should fear carbohydrates"]
   },
-];
+].filter(a=>SUPPS_ON||a.id!=="creatina");
 
 
 function LearnScreen() {
@@ -23850,7 +23850,7 @@ function App() {
           setScreen("home");
         }}/>}
         {screen==="profile"&&<ProfileScreen profile={profile} onSave={saveProfile} sleepLog={sleepLog} authUser={authUser} syncToSupabase={syncToSupabase}/>}
-        {screen==="supps"&&<SuppsOnlyScreen profile={profile}/>}
+        {SUPPS_ON&&screen==="supps"&&<SuppsOnlyScreen profile={profile}/>}
         {screen==="progress"&&<ProgressScreen profile={profile} onSave={saveProfile} authUser={authUser} syncToSupabase={syncToSupabase}/>}
         {screen==="learn"&&<LearnScreen/>}
         {screen==="logros"&&<LogrosScreen streak={streak} workoutLog={workoutLog} meals={meals} labCompletions={labCompletions} healingLog={healingLog} profile={profile}/>}
@@ -23877,14 +23877,12 @@ function App() {
             {(isEn ? [
               {ic:"",title:"My Achievements",sub:"Unlocked badges and milestones",screen:"logros"},
               {ic:"",title:"Progress photos",sub:"Visual record of your transformation",screen:"progress"},
-              {ic:"",title:"Learn",sub:"Science without the noise — 20 articles",screen:"learn"},
-              {ic:"",title:"Supplements",sub:"Personalized protocol for your profile",screen:"supps"},
+              {ic:"",title:"Learn",sub:`Science without the noise — ${LEARN_ARTICLES_EN.length} articles`,screen:"learn"},
               {ic:"",title:"À la carte",sub:"Personalized plan for your day",screen:"disenado"},
             ] : [
               {ic:"",title:"Mis Logros",sub:"Badges y hitos desbloqueados",screen:"logros"},
               {ic:"",title:"Fotos de progreso",sub:"Registro visual de tu transformación",screen:"progress"},
-              {ic:"",title:"Aprende",sub:"Ciencia sin ruido — 20 artículos",screen:"learn"},
-              {ic:"",title:"Suplementos",sub:"Protocolo personalizado para tu perfil",screen:"supps"},
+              {ic:"",title:"Aprende",sub:`Ciencia sin ruido — ${LEARN_ARTICLES.length} artículos`,screen:"learn"},
               {ic:"",title:"A la carta",sub:"Plan personalizado para tu día",screen:"disenado"},
             ]).map(item=>(
               <button key={item.screen} onClick={()=>setScreen(item.screen)}
