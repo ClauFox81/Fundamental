@@ -37,6 +37,9 @@
   <div id="root"></div>
   <script>
     try {
+      // Celular nuevo: usar el idioma del celular. Si ya hay datos de Fundamental, no se toca.
+      if (!Object.keys(localStorage).some(k=>k.startsWith("fund_")))
+        localStorage.setItem("fund_lang", (navigator.language||"es").toLowerCase().startsWith("es")?"es":"en");
       if ((localStorage.getItem("fund_lang")||"es")==="en") {
         document.getElementById("loaderText").textContent = "Loading Fundamental...";
       }
@@ -213,6 +216,8 @@ const LABS_ON = false;
 // Suplementos escondidos (dic 2026): dependen del contexto médico de cada persona y la app
 // no debe recomendarlos. Los registros del celular siguen guardados.
 const SUPPS_ON = false;
+
+const uiEn = () => { try { return localStorage.getItem("fund_lang")==="en"; } catch(e){ return false; } };
 
 const G = {
   bg:"#F9F7F2", sur:"#FFFFFF", card:"#FFFFFF", bor:"rgba(0,0,0,0.055)",
@@ -398,7 +403,7 @@ function PasswordInput({style, ...props}) {
     <div style={{position:"relative",marginBottom:mb}}>
       <input {...props} type={show?"text":"password"} autoCapitalize="none" autoCorrect="off" spellCheck={false}
         style={{...style, marginBottom:0, paddingRight:44}}/>
-      <button type="button" onClick={()=>setShow(v=>!v)} aria-label={show?"Ocultar contraseña":"Mostrar contraseña"}
+      <button type="button" onClick={()=>setShow(v=>!v)} aria-label={uiEn()?(show?"Hide password":"Show password"):(show?"Ocultar contraseña":"Mostrar contraseña")}
         style={{position:"absolute",right:6,top:"50%",transform:"translateY(-50%)",background:"transparent",border:"none",
           padding:6,cursor:"pointer",display:"flex",alignItems:"center",color:"#8A8A8E"}}>
         {show ? (
@@ -3033,7 +3038,7 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
             <button onClick={()=>setStep(step-1)}
               style={{background:"transparent",border:"none",color:OB.mut,fontSize:13,
                 cursor:"pointer",marginTop:12,textAlign:"center",width:"100%"}}>
-              ← Atrás
+              {isEn?"← Back":"← Atrás"}
             </button>
           )}
         </div>
@@ -3106,7 +3111,7 @@ function BeliefOnboarding({profile, onComplete}) {
         <button onClick={()=>setStep(step-1)}
           style={{background:"transparent",border:"none",color:G.mtx,fontSize:13,
             cursor:"pointer",marginTop:12,textAlign:"center",width:"100%"}}>
-          ← Atrás
+          {uiEn()?"← Back":"← Atrás"}
         </button>
       )}
     </div>
@@ -6984,7 +6989,7 @@ class HistorialErrorBoundary extends React.Component {
         style:{background:"#FFF0EE",border:"1px solid #C68B77",borderRadius:12,padding:"20px",margin:"16px 0"}
       },
         React.createElement("div", {style:{fontSize:13,fontWeight:600,color:"#9E3D1A",marginBottom:8}},
-          "Error en Historial — copia este mensaje para Clau:"
+          uiEn() ? "Something went wrong here. Copy this message for Clau:" : "Algo falló aquí. Copia este mensaje para Clau:"
         ),
         React.createElement("div", {style:{fontSize:11,color:"#3A2820",fontFamily:"monospace",
           background:"#FFF",padding:"8px",borderRadius:6,wordBreak:"break-all"}},
@@ -10586,7 +10591,7 @@ function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigat
   };
 
   const deleteMinimo = async(id) => {
-    if(!window.confirm("¿Borrar este mínimo? Se pierde su historial.")) return;
+    if(!window.confirm(uiEn()?"Delete this minimum? You'll lose its history.":"¿Borrar este mínimo? Se pierde su historial.")) return;
     await saveMinimos(minimos.filter(m=>m.id!==id));
     if(redefiningId===id){ setRedefiningId(null); setRedefineDraft(""); }
   };
@@ -22252,7 +22257,7 @@ function ChangePasswordBox({authUser, isEn, onToken, onDone}) {
 // Hotmail/Outlook "abren" los links de los correos para revisarlos y gastan el
 // token de un solo uso. Con token_hash, el token solo se usa cuando la persona
 // toca el botón, no cuando un escáner abre la página.
-function AcceptInviteScreen({tokenHash, type, linkError, onVerified}) {
+function AcceptInviteScreen({tokenHash, type, linkError, onVerified, isEn, setLang}) {
   const [error, setError] = useState(linkError ? "expired" : null);
   const [loading, setLoading] = useState(false);
   const isRecovery = type === "recovery";
@@ -22279,40 +22284,41 @@ function AcceptInviteScreen({tokenHash, type, linkError, onVerified}) {
       flexDirection:"column",alignItems:"center",justifyContent:"center",
       padding:"40px 24px",fontFamily:"'DM Sans',sans-serif"}}>
       <div style={{maxWidth:400,width:"100%",textAlign:"center"}}>
+        <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:22}}>{["es","en"].map(l=><button key={l} aria-pressed={isEn===(l==="en")} onClick={()=>setLang(l)} style={{border:"1px solid rgba(0,0,0,0.1)",borderRadius:16,padding:"7px 14px",fontSize:13,fontWeight:600,cursor:"pointer",background:isEn===(l==="en")?"#3A2820":"transparent",color:isEn===(l==="en")?"#fff":"#6E6D73"}}>{l==="es"?"Español":"English"}</button>)}</div>
         <div style={{fontFamily:"'Fraunces',serif",fontSize:26,fontWeight:400,color:"#3A2820",marginBottom:8}}>
-          {isRecovery ? "Recupera tu cuenta" : "Bienvenida/o a Fundamental"}
+          {isRecovery ? (isEn?"Recover your account":"Recupera tu cuenta") : (isEn?"Welcome to Fundamental":"Bienvenida/o a Fundamental")}
         </div>
         <div style={{fontSize:13,color:"#8A8A8E",marginBottom:28,lineHeight:1.6}}>
-          {isRecovery ? "Toca el botón para crear una contraseña nueva." : "Toca el botón para activar tu cuenta y crear tu contraseña."}
+          {isRecovery ? (isEn?"Tap the button to create a new password.":"Toca el botón para crear una contraseña nueva.") : (isEn?"Tap the button to activate your account and create your password.":"Toca el botón para activar tu cuenta y crear tu contraseña.")}
         </div>
         <div style={{background:"white",borderRadius:16,padding:"24px",border:"1px solid rgba(0,0,0,0.06)"}}>
           {error==="expired" && (<>
             <div style={{fontSize:12,color:"#B45050",marginBottom:12,lineHeight:1.6}}>
-              Este link ya se usó o venció. Escríbele a Clau para que te mande uno nuevo.
+              {isEn?"This link has expired or was already used. Message Clau and she'll send you a new one.":"Este link ya se usó o venció. Escríbele a Clau para que te mande uno nuevo."}
             </div>
-            <a href="https://wa.me/573143306890?text=Hola%20Clau%2C%20mi%20link%20de%20Fundamental%20venci%C3%B3.%20%C2%BFMe%20mandas%20uno%20nuevo%3F"
+            <a href={isEn?"https://wa.me/573143306890?text=Hi%20Clau%2C%20my%20Fundamental%20link%20expired.%20Can%20you%20send%20me%20a%20new%20one%3F":"https://wa.me/573143306890?text=Hola%20Clau%2C%20mi%20link%20de%20Fundamental%20venci%C3%B3.%20%C2%BFMe%20mandas%20uno%20nuevo%3F"}
               style={{display:"block",width:"100%",background:"#3A2820",borderRadius:10,padding:"10px",
                 fontSize:13,fontWeight:500,color:"rgba(212,168,83,0.9)",textDecoration:"none",
                 textAlign:"center",marginBottom:10,boxSizing:"border-box"}}>
-              Escribirle a Clau por WhatsApp
+              {isEn?"Message Clau on WhatsApp":"Escribirle a Clau por WhatsApp"}
             </a>
           </>)}
           {error==="network" && (
-            <div style={{fontSize:12,color:"#B45050",marginBottom:12}}>Error de conexión — intenta de nuevo.</div>
+            <div style={{fontSize:12,color:"#B45050",marginBottom:12}}>{isEn?"Connection error. Try again.":"Error de conexión — intenta de nuevo."}</div>
           )}
           {error!=="expired" && (
             <button onClick={accept} disabled={loading}
               style={{width:"100%",background:"#3A2820",border:"none",borderRadius:10,
                 padding:"12px",fontSize:14,fontWeight:500,color:"rgba(212,168,83,0.9)",
                 cursor:"pointer",opacity:loading?0.6:1}}>
-              {loading ? "..." : (isRecovery ? "Continuar" : "Activar mi cuenta")}
+              {loading ? "..." : (isRecovery ? (isEn?"Continue":"Continuar") : (isEn?"Activate my account":"Activar mi cuenta"))}
             </button>
           )}
           {error==="expired" && (
             <button onClick={()=>{window.history.replaceState(null,"",window.location.pathname);window.location.reload();}}
               style={{width:"100%",background:"none",border:"1px solid rgba(0,0,0,0.12)",borderRadius:10,
                 padding:"10px",fontSize:13,color:"#3A2820",cursor:"pointer"}}>
-              Ir a iniciar sesión
+              {isEn?"Go to sign in":"Ir a iniciar sesión"}
             </button>
           )}
         </div>
@@ -22322,7 +22328,7 @@ function AcceptInviteScreen({tokenHash, type, linkError, onVerified}) {
 }
 
 // ─── CREAR CONTRASEÑA (desde link de invitación de Supabase) ────────────────
-function SetPasswordScreen({accessToken, recovery, onDone}) {
+function SetPasswordScreen({accessToken, recovery, onDone, isEn, setLang}) {
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
   const [error, setError] = useState(null);
@@ -22330,8 +22336,8 @@ function SetPasswordScreen({accessToken, recovery, onDone}) {
 
   const submit = async () => {
     setError(null);
-    if(pass.length < 6){ setError("La contraseña debe tener al menos 6 caracteres."); return; }
-    if(pass !== pass2){ setError("Las contraseñas no coinciden."); return; }
+    if(pass.length < 6){ setError(isEn?"Your password needs at least 6 characters.":"La contraseña debe tener al menos 6 caracteres."); return; }
+    if(pass !== pass2){ setError(isEn?"The passwords don't match.":"Las contraseñas no coinciden."); return; }
     setLoading(true);
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
@@ -22344,10 +22350,10 @@ function SetPasswordScreen({accessToken, recovery, onDone}) {
         body: JSON.stringify({password: pass}),
       });
       const data = await res.json();
-      if(!res.ok) { setError(data.msg || data.error_description || "No se pudo guardar la contraseña."); setLoading(false); return; }
+      if(!res.ok) { setError(data.msg || data.error_description || (isEn?"Couldn't save the password.":"No se pudo guardar la contraseña.")); setLoading(false); return; }
       onDone({token: accessToken, userId: data.id, email: data.email||""});
     } catch(e) {
-      setError("Error de conexión — intenta de nuevo.");
+      setError(isEn?"Connection error. Try again.":"Error de conexión — intenta de nuevo.");
     }
     setLoading(false);
   };
@@ -22357,24 +22363,25 @@ function SetPasswordScreen({accessToken, recovery, onDone}) {
       flexDirection:"column",alignItems:"center",justifyContent:"center",
       padding:"40px 24px",fontFamily:"'DM Sans',sans-serif"}}>
       <div style={{maxWidth:400,width:"100%"}}>
+        <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:22}}>{["es","en"].map(l=><button key={l} aria-pressed={isEn===(l==="en")} onClick={()=>setLang(l)} style={{border:"1px solid rgba(0,0,0,0.1)",borderRadius:16,padding:"7px 14px",fontSize:13,fontWeight:600,cursor:"pointer",background:isEn===(l==="en")?"#3A2820":"transparent",color:isEn===(l==="en")?"#fff":"#6E6D73"}}>{l==="es"?"Español":"English"}</button>)}</div>
         <div style={{fontFamily:"'Fraunces',serif",fontSize:26,fontWeight:400,
           color:"#3A2820",marginBottom:8,textAlign:"center"}}>
-          {recovery ? "Crea tu nueva contraseña" : "Bienvenida/o a Fundamental"}
+          {recovery ? (isEn?"Create your new password":"Crea tu nueva contraseña") : (isEn?"Welcome to Fundamental":"Bienvenida/o a Fundamental")}
         </div>
         <div style={{fontSize:13,color:"#8A8A8E",marginBottom:28,textAlign:"center",lineHeight:1.6}}>
-          {recovery ? "Escribe una contraseña nueva. Tus datos siguen intactos." : "Crea tu contraseña para entrar. Solo tú la vas a conocer."}
+          {recovery ? (isEn?"Type a new password. Your data is safe.":"Escribe una contraseña nueva. Tus datos siguen intactos.") : (isEn?"Create a password to sign in. Only you will know it.":"Crea tu contraseña para entrar. Solo tú la vas a conocer.")}
         </div>
         <div style={{fontSize:11.5,color:"#8A6A5A",marginBottom:16,textAlign:"center",lineHeight:1.6}}>
-          Escríbela tú. Si el iPhone te ofrece una "contraseña segura", toca <b>"Elegir mi propia contraseña"</b>. Usa el ojito para revisar que quedó bien.
+          {isEn?<>Type it yourself. If your iPhone suggests a "strong password", tap <b>"Choose My Own Password"</b>. Use the eye to check it.</>:<>Escríbela tú. Si el iPhone te ofrece una "contraseña segura", toca <b>"Elegir mi propia contraseña"</b>. Usa el ojito para revisar que quedó bien.</>}
         </div>
         <div style={{background:"white",borderRadius:16,padding:"24px",
           border:"1px solid rgba(0,0,0,0.06)"}}>
-          <PasswordInput placeholder="Nueva contraseña"
+          <PasswordInput placeholder={isEn?"New password":"Nueva contraseña"}
             value={pass} onChange={e=>setPass(e.target.value)}
             style={{width:"100%",border:"1px solid rgba(0,0,0,0.08)",borderRadius:10,
               padding:"10px 12px",fontSize:13,color:"#3A2820",background:"#F9F7F2",
               boxSizing:"border-box",marginBottom:8}}/>
-          <PasswordInput placeholder="Confirma tu contraseña"
+          <PasswordInput placeholder={isEn?"Confirm your password":"Confirma tu contraseña"}
             value={pass2} onChange={e=>setPass2(e.target.value)}
             style={{width:"100%",border:"1px solid rgba(0,0,0,0.08)",borderRadius:10,
               padding:"10px 12px",fontSize:13,color:"#3A2820",background:"#F9F7F2",
@@ -22384,7 +22391,7 @@ function SetPasswordScreen({accessToken, recovery, onDone}) {
             style={{width:"100%",background:"#3A2820",border:"none",borderRadius:10,
               padding:"10px",fontSize:13,fontWeight:500,color:"rgba(212,168,83,0.9)",
               cursor:"pointer",opacity:loading?0.6:1}}>
-            {loading?"...":"Crear contraseña y entrar"}
+            {loading?"...":(isEn?"Create password and sign in":"Crear contraseña y entrar")}
           </button>
         </div>
       </div>
@@ -23197,7 +23204,7 @@ function App() {
   }, [authUser]);
 
   const syncAllToSupabase = async (user) => {
-    if(!user?.token || !user?.userId) return {ok:false, reason:"sin sesión activa"};
+    if(!user?.token || !user?.userId) return {ok:false, reason:uiEn()?"no active session":"sin sesión activa"};
     const [p, hl, wl, bl, sl, pr, rt, py, wgt, mea] = await Promise.all([
       loadJSON("profile"),
       loadJSON(HEALING_KEY),
@@ -23224,7 +23231,7 @@ function App() {
       weight_log: wgt ? JSON.stringify(wgt) : null,
       measurements_log: mea ? JSON.stringify(mea) : null,
     });
-    return {ok, reason: ok?null:"la sincronización falló — revisa tu conexión o vuelve a iniciar sesión"};
+    return {ok, reason: ok?null:(uiEn()?"check your connection or sign in again":"la sincronización falló — revisa tu conexión o vuelve a iniciar sesión")};
   };
 
   const loadFromSupabase = async (user) => {
@@ -23574,7 +23581,7 @@ function App() {
     setProfile(p);
     await save("profile", p);
     if(authUser) syncToSupabase(authUser, {profile: JSON.stringify(p)});
-    showToast(`¡Hola, ${p.name}! Perfil guardado ✓`);
+    showToast(isEn?`Hi, ${p.name}! Profile saved ✓`:`¡Hola, ${p.name}! Perfil guardado ✓`);
     setScreen("home");
   };
 
@@ -23595,7 +23602,7 @@ function App() {
       const eveningDoneToday = !!(eveningVal);
       if(pct>=.8 && pp>=.85 && eveningDoneToday){
         setStreak(s=>{const ns={days:[...(s.days||[]),today],points:(s.points||0)+10};return ns;});
-        showToast("¡Día completado! +10 puntos");
+        showToast(isEn?"Day complete! +10 points":"¡Día completado! +10 puntos");
       }
     });
   },[meals,healingLog,loading]);
@@ -23612,7 +23619,7 @@ function App() {
   // entienda qué es Fundamental antes de chocar con la puerta de entrada
   // Link de invitación de Supabase: crear contraseña ANTES que cualquier otra pantalla
   if(inviteLink && !inviteToken) return (
-    <AcceptInviteScreen tokenHash={inviteLink.tokenHash} type={inviteLink.type} linkError={inviteLink.linkError}
+    <AcceptInviteScreen isEn={isEn} setLang={setAppLangPersist} tokenHash={inviteLink.tokenHash} type={inviteLink.type} linkError={inviteLink.linkError}
       onVerified={({token, refreshToken})=>{
         if(refreshToken) localStorage.setItem("fund_sb_refresh", refreshToken);
         window.history.replaceState(null, "", window.location.pathname);
@@ -23623,7 +23630,7 @@ function App() {
   );
 
   if(inviteToken) return (
-    <SetPasswordScreen accessToken={inviteToken} recovery={pwRecovery} onDone={({token,userId,email})=>{
+    <SetPasswordScreen isEn={isEn} setLang={setAppLangPersist} accessToken={inviteToken} recovery={pwRecovery} onDone={({token,userId,email})=>{
       localStorage.setItem("fund_sb_token", token);
       localStorage.setItem("fund_sb_user_id", userId);
       localStorage.setItem("fund_sb_email", email);
@@ -24114,7 +24121,7 @@ class RootErrorBoundary extends React.Component {
     if(this.state.error) return (
       <div style={{padding:24,fontFamily:"monospace",fontSize:12,color:"#9E3D1A",
         background:"#FEF0EE",minHeight:"100vh"}}>
-        <div style={{fontWeight:700,marginBottom:8}}>Error — copia para Clau:</div>
+        <div style={{fontWeight:700,marginBottom:8}}>{uiEn()?"Error. Copy this for Clau:":"Error — copia para Clau:"}</div>
         <div style={{background:"#fff",padding:12,borderRadius:8,wordBreak:"break-all",lineHeight:1.6}}>
           {this.state.error.message}
           <br/>{this.state.error.stack?.split('\n').slice(0,4).join('\n')}
@@ -24122,7 +24129,7 @@ class RootErrorBoundary extends React.Component {
         <button onClick={()=>this.setState({error:null})}
           style={{marginTop:16,background:"#C68B77",color:"#fff",border:"none",
             borderRadius:10,padding:"10px 20px",cursor:"pointer"}}>
-          Intentar de nuevo
+          {uiEn()?"Try again":"Intentar de nuevo"}
         </button>
       </div>
     );
