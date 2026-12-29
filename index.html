@@ -16442,7 +16442,6 @@ Si la rutina está bien, sugerencias vacío. Máximo 4 sugerencias, las más imp
         setOrderAnalysis({error:true, msg:isEn?"Analysis failed. Try again.":"Error al analizar. Intenta de nuevo."});
         return;
       }
-      clearTimeout(abortTimer);
       const text = data.content[0].text;
       const clean = text.replace(/```json|```/g,"").trim();
       try {
@@ -16511,7 +16510,8 @@ const guardarRutina = async() => {
     const newRutinas = [rutina, ...rutinasGuardadas];
     await save(RUTINAS_KEY, newRutinas);
     setRutinasGuardadas(newRutinas);
-    if(authUser) syncToSupabase(authUser, {rutinas: JSON.stringify(newRutinas)});
+    // Queda en la cola y sube a la nube al volver a abrir la app
+    try { const q=JSON.parse(localStorage.getItem("fund_pending_sync")||"{}"); localStorage.setItem("fund_pending_sync", JSON.stringify({...q, rutinas: JSON.stringify(newRutinas)})); } catch(e) {}
     setNombreRutina("");
     setShowGuardarRutina(false);
   };
