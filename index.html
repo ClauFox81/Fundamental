@@ -207,6 +207,10 @@ const fetchWithTimeout = async (url, opts={}, ms=25000) => {
 
 
 
+// Healing Labs escondidos (dic 2026). El contenido y los registros siguen guardados:
+// para volver a mostrarlos, cambiar a true.
+const LABS_ON = false;
+
 const G = {
   bg:"#F9F7F2", sur:"#FFFFFF", card:"#FFFFFF", bor:"rgba(0,0,0,0.055)",
   acc:"#C68B77", acl:"#D4A090", grn:"#5A7A62", grl:"#7A9A82",
@@ -412,6 +416,7 @@ function PasswordInput({style, ...props}) {
 // Íconos de línea para la pantalla "Más"
 function MasIcon({id, size=22, color="#C68B77"}) {
   const p = {width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:color,strokeWidth:1.6,strokeLinecap:"round",strokeLinejoin:"round"};
+  if(id==="rutinas") return <RtIcon id="lista" size={size} color={color}/>;
   if(id==="logros") return (<svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>);
   if(id==="progress") return (<svg {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>);
   if(id==="learn") return (<svg {...p}><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>);
@@ -2780,9 +2785,9 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       cta: "Siguiente →"
     },
     {
-      tag: "Otra palabra clave",
-      title: "Labs",
-      body: "Cápsulas cortas de conocimiento — sobre cortisol, sueño, dopamina, límites — que se van abriendo con tu constancia, no todas de golpe. No es un curso que hay que terminar. Es información que aparece cuando tu situación la hace relevante — si tu día la pide, el Lab llega.",
+      tag: "Otra herramienta",
+      title: "Mis rutinas",
+      body: "Arma una rutina para lo que quieras cuidar: la piel, leer, escribir en la noche. Tú decides los pasos y cada cuánto tocan, y cada día ves solo lo que toca hoy.",
       cta: "Siguiente →"
     },
     {
@@ -2824,9 +2829,9 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       cta: "Next →"
     },
     {
-      tag: "Another key word",
-      title: "Labs",
-      body: "Short knowledge capsules — on cortisol, sleep, dopamine, boundaries — that unlock as you stay consistent, not all at once. It's not a course you have to finish. It's information that shows up when your situation makes it relevant — if your day calls for it, the Lab arrives.",
+      tag: "Another tool",
+      title: "My routines",
+      body: "Build a routine for whatever you want to look after: skin, reading, writing at night. You choose the steps and how often, and each day shows only what's due.",
       cta: "Next →"
     },
     {
@@ -5625,7 +5630,7 @@ function LabHomeCard({activeLab, labCompletions, meals, onMarkLabAction, onNavig
 }
 
 const LAB_TITLES_EN_FALLBACK = {1:"The substrate of control",2:"Myelin and your Premise",3:"Serotonin and the loop",4:"The vagus nerve and boundaries",5:"The pact and dopamine",6:"Testosterone and brave action",7:"GABA and identity transition",8:"The sovereign cycle"};
-function HomeScreen({profile, setProfile, saveData, syncToSupabase, authUser, showToast, meals, gymDay, streak, onNavigate, healingLog, premise, workoutLog, sleepLog, bitacoraLog, activeLab, labCompletions, onMarkLabAction, nightMode, anthropicKey}) {
+function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, authUser, showToast, meals, gymDay, streak, onNavigate, healingLog, premise, workoutLog, sleepLog, bitacoraLog, activeLab, labCompletions, onMarkLabAction, nightMode, anthropicKey}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const [beliefDismissed, setBeliefDismissed] = React.useState(()=>{
@@ -6025,6 +6030,9 @@ function HomeScreen({profile, setProfile, saveData, syncToSupabase, authUser, sh
         })()}
       </div>
 
+
+      {/* Mis rutinas: lo que toca ahora */}
+      <RoutineHomeCard store={routines} workoutLog={workoutLog} onNavigate={onNavigate} isEn={isEn}/>
 
       {/* Hoy en el gym */}
       <div className="card" style={{cursor:"pointer",marginBottom:12}} onClick={()=>onNavigate("gym")}>
@@ -13895,8 +13903,8 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
   const [aprendizaje, setAprendizaje] = useState("");
   const [showLabs, setShowLabs] = useState(initialTab==="ritual");
   const [healingTab, setHealingTab] = useState(()=>{
-    if(initialTab) return initialTab;
-    try { const t = localStorage.getItem("fund_vision_tab"); if(t){ localStorage.removeItem("fund_vision_tab"); return t; } } catch(e){}
+    if(initialTab && (LABS_ON || initialTab!=="labs")) return initialTab;
+    try { const t = localStorage.getItem("fund_vision_tab"); if(t){ localStorage.removeItem("fund_vision_tab"); if(LABS_ON || !t.startsWith("labs")) return t; } } catch(e){}
     return "manifestacion";
   });
   // Entry point — show only when navigating from navbar (no specific tab requested)
@@ -14565,7 +14573,7 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
         <button className={healingTab==="manifestacion"?"on":""} onClick={()=>setHealingTab("manifestacion")}>{isEn?"Vision":"Visión"}</button>
         <button className={healingTab==="ritual"?"on":""} onClick={()=>setHealingTab("ritual")}>{"Premise"}</button>
         <button onClick={()=>onNavigate("proyectos")}>{isEn?"Projects":"Proyectos"}</button>
-        <button className={healingTab==="labs"?"on":""} onClick={()=>setHealingTab("labs")}>Labs</button>
+        {LABS_ON&&<button className={healingTab==="labs"?"on":""} onClick={()=>setHealingTab("labs")}>Labs</button>}
         <button className={healingTab==="diario"?"on":""} onClick={()=>setHealingTab("diario")}>{isEn?"Journal":"Diario"}</button>
         <button onClick={()=>setShowCalmaBreather(true)}>{isEn?"Calm":"Calma"}</button>
       </div>
@@ -14715,7 +14723,7 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
                         {isEn?"First, your Premise":"Primero, tu Premise"}
                       </div>
                       <div style={{fontSize:13,color:G.sft,lineHeight:1.7,marginBottom:24,maxWidth:300,margin:"0 auto 24px"}}>
-                        {isEn?"The Healing Labs unlock after you define your Premise — the declaration of who you are when you operate from coherence.":"Los Healing Labs se desbloquean después de definir tu Premise — la declaración de quién eres cuando operas desde coherencia."}
+                        {isEn?"The declaration of who you are when you operate from coherence.":"La declaración de quién eres cuando operas desde la coherencia."}
                       </div>
                       <button onClick={()=>setHealingTab("ritual")}
                         style={{background:G.terra,color:"#fff",border:"none",
@@ -19651,7 +19659,7 @@ const BADGE_DEFS = [
    check:(data)=> (data.morningCount||0) >= 30},
   {id:"foto1",     label:"Primera foto",    label_en:"First photo", desc:"Sube tu primera foto", desc_en:"Upload your first photo", ca:"#C68B77",cb:"#D4A090",cm:"#B87A66",icon:"silhouette",
    check:(data)=> (data.photoCount||0) >= 1},
-];
+].filter(b=>LABS_ON||b.id!=="labs8");
 
 const ACHIEVEMENTS_KEY = "achievements";
 
@@ -22495,6 +22503,426 @@ function AuthForm({onAuth}) {
   );
 }
 
+// ─── MIS RUTINAS ─────────────────────────────────────────────────────────────
+// Rutinas armadas por la persona (piel, pelo, journaling…). No confundir con las
+// rutinas del gym ("mis_rutinas"). Celular: fund_routines:<userId>. Nube: tablas
+// routines y routine_days (una fila por rutina y por día). Gana lo más reciente.
+//
+// rutina: {name, icon, info, toggle:{def:"gym"|"alt", label, start}, dates:{día:aviso},
+//          sections:[{id,name,when:"am"|"mid"|"pm"|"any"}], steps:[…]}
+// paso:   {id, s:sección, name, note, type:"check"|"scale"|"text", opts, multi, opt,
+//          freq:{t:"daily"|"every"|"week"|"dows", n, days}, cond:"on"|"off", from, to, pf, pt, avoid}
+// día:    {v:{idPaso:valor}, sw:true|false}
+const RT = {
+  dt:k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c);},
+  add:(k,n)=>{const d=RT.dt(k);d.setDate(d.getDate()+n);return localDateStr(d);},
+  diff:(a,b)=>Math.round((RT.dt(b)-RT.dt(a))/864e5),
+  mon:k=>RT.add(k,-((RT.dt(k).getDay()+6)%7)),
+  id:()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+  fmt:(k,isEn,o)=>RT.dt(k).toLocaleDateString(isEn?"en-US":"es-CO",o||{day:"numeric",month:isEn?"short":"long"}),
+  filled:v=>v===true||typeof v==="number"||(Array.isArray(v)&&v.length>0)||(typeof v==="string"&&v.trim()!==""),
+  // Interruptor del día: según el gym, o un día sí y otro no
+  sw:(r,k,rec,workoutLog)=>{
+    const t=r.toggle; if(!t) return null;
+    let x=k, flips=0;
+    for(let i=0;i<120;i++){
+      const s=rec(x)?.sw;
+      if(typeof s==="boolean") return flips%2?!s:s;
+      if(t.def==="gym"){ const b=workoutLog?.[x]?.block; return !(b==="D"||b==="DA"||b==="Descanso"); }
+      if(x===t.start) return flips%2===0;
+      if(t.start&&x<t.start) return false;
+      x=RT.add(x,-1); flips++;
+    }
+    return flips%2===0;
+  },
+  // null = hoy no existe; {due:true} = toca; {due:false, why} = hoy descansa
+  state:(r,s,k,rec,sw,isEn)=>{
+    const done=RT.filled(rec(k)?.v?.[s.id]);
+    const paused=s.pf&&k>=s.pf&&(!s.pt||k<=s.pt);
+    const out=(s.from&&k<s.from)||(s.to&&k>s.to)||paused||(r.toggle&&s.cond&&(s.cond==="on")!==sw);
+    if(out&&!done) return paused?{due:false,done,why:s.pt?(isEn?"Paused until ":"En pausa hasta el ")+RT.fmt(s.pt,isEn):(isEn?"Paused":"En pausa")}:null;
+    const f=s.freq||{t:"daily"}, n=Math.max(1,f.n||1); let tag="", due=true, why="";
+    if(f.t==="week"){
+      const m=RT.mon(k); let c=0;
+      for(let i=0;i<7;i++){const x=RT.add(m,i); if(x<=k&&RT.filled(rec(x)?.v?.[s.id])) c++;}
+      tag=isEn?`${c} of ${n} this week`:`${c} de ${n} esta semana`;
+      if(!done&&c>=n){due=false;why=tag;}
+    } else if(f.t==="every"&&!done){
+      for(let i=1;i<n;i++) if(RT.filled(rec(RT.add(k,-i))?.v?.[s.id])){
+        due=false; const nx=RT.add(k,n-i); why=(isEn?"Next: ":"Vuelve el ")+RT.fmt(nx,isEn,{weekday:"long"}); break; }
+    } else if(f.t==="dows"&&!done&&!(f.days||[]).includes(RT.dt(k).getDay())){
+      due=false; why=isEn?"Not today":"Hoy no";
+    }
+    if(due&&!done&&s.avoid&&RT.filled(rec(k)?.v?.[s.avoid])){
+      const o=(r.steps||[]).find(x=>x.id===s.avoid); if(o){due=false;why=isEn?`Not today: you already did "${o.name}"`:`Hoy no: ya hiciste "${o.name}"`;}
+    }
+    if(s.from&&s.to&&s.count){const a=RT.diff(s.from,k)+1,b=RT.diff(s.from,s.to)+1; tag=isEn?`Day ${a} of ${b}`:`Día ${a} de ${b}`;}
+    else if(s.to&&!tag) tag=(isEn?"Until ":"Hasta el ")+RT.fmt(s.to,isEn);
+    return {due,done,tag,why};
+  },
+  day:(r,k,rec,workoutLog,isEn)=>{
+    const sw=RT.sw(r,k,rec,workoutLog), items=[];
+    for(const s of (r.steps||[])){const st=RT.state(r,s,k,rec,sw,isEn); if(st) items.push({s,...st});}
+    const req=items.filter(i=>i.due&&!i.s.opt&&(i.s.type||"check")==="check");
+    return {sw,items,total:req.length,ok:req.filter(i=>i.done).length};
+  },
+};
+
+// Color por rutina: c = principal, l = fondo suave, t = texto sobre el fondo suave
+const RT_COL = {
+  piel:{c:"#A8506A",l:"#F7E3E8",t:"#7A2F47"}, cuerpo:{c:"#4F7A5C",l:"#DFECE2",t:"#315540"}, pelo:{c:"#3F7392",l:"#DBE9F1",t:"#25526D"},
+  mente:{c:"#6B5B95",l:"#E8E3F3",t:"#4B3D74"}, libro:{c:"#96690F",l:"#F8EBCB",t:"#6B4A08"}, lista:{c:"#A85F47",l:"#F5E3DB",t:"#7A4636"}, base:{c:"#3A2820",l:"#EFE6DC",t:"#3A2820"},
+};
+const rtCol = id => RT_COL[id]||RT_COL.lista;
+
+function useRoutines(authUser, refreshSession) {
+  const uid = authUser?.userId || null;
+  const ref = React.useRef({uid:null, routines:{}, days:{}, dirty:{}});
+  const [, bump] = useState(0);
+  const tok = React.useRef(null); tok.current = authUser?.token || null;
+  const timer = React.useRef(null), busy = React.useRef(false), last = React.useRef(0);
+  const [status, setStatus] = useState("");
+  const keep = () => { const c=ref.current; if(c.uid) save("routines:"+c.uid, {routines:c.routines,days:c.days,dirty:c.dirty}); bump(n=>n+1); };
+  const call = async (path, opts={}) => {
+    const go = t => fetch(`${SUPABASE_URL}/rest/v1/${path}`, {...opts, headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":`Bearer ${t}`,...(opts.headers||{})}});
+    let res = await go(tok.current);
+    if(res.status===401||res.status===403){ const n=await refreshSession(); if(n) res=await go(n); }
+    if(!res.ok) throw new Error("routines "+res.status);
+    return res;
+  };
+  // Primero traer, luego subir: así una copia vieja del celular no pisa algo más nuevo
+  const sync = async () => {
+    const c = ref.current; if(!c.uid||!tok.current||busy.current) return;
+    busy.current = true; const mine = c.uid; let ok = true;
+    try {
+      const since = RT.add(localDateStr(), -200);
+      const [a,b] = await Promise.all([
+        call(`routines?user_id=eq.${mine}&select=id,data,deleted,updated_at`).then(r=>r.json()),
+        call(`routine_days?user_id=eq.${mine}&day=gte.${since}&select=routine_id,day,data,updated_at&order=day.desc`).then(r=>r.json()),
+      ]);
+      if(ref.current.uid!==mine) return;
+      for(const x of a){const u=Date.parse(x.updated_at), l=c.routines[x.id]; if(!l||u>l.u){c.routines[x.id]={...x.data,id:x.id,del:x.deleted,u}; delete c.dirty["r|"+x.id];}}
+      for(const x of b){const k=x.routine_id+"|"+x.day,u=Date.parse(x.updated_at), l=c.days[k]; if(!l||u>l.u){c.days[k]={...x.data,u}; delete c.dirty["d|"+k];}}
+      const sent = {...c.dirty}, R=[], D=[];
+      for(const q of Object.keys(sent)){
+        const [t,id,day]=q.split("|");
+        if(t==="r"&&c.routines[id]){const {id:_i,del,u,...data}=c.routines[id]; R.push({user_id:mine,id,data,deleted:!!del,updated_at:new Date(u).toISOString()});}
+        if(t==="d"&&c.days[id+"|"+day]){const {u,...data}=c.days[id+"|"+day]; D.push({user_id:mine,routine_id:id,day,data,updated_at:new Date(u).toISOString()});}
+      }
+      const post=(p,rows)=>rows.length?call(p,{method:"POST",keepalive:JSON.stringify(rows).length<60000,headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rows)}):null;
+      await post("routines?on_conflict=user_id,id",R);
+      await post("routine_days?on_conflict=user_id,routine_id,day",D);
+      for(const q in sent) if(c.dirty[q]===sent[q]) delete c.dirty[q];
+      last.current = Date.now();
+    } catch(e) { ok = false; }
+    finally { busy.current = false; }
+    if(ref.current.uid!==mine) return;
+    keep(); setStatus(ok?"ok":"local");
+    if(ok&&Object.keys(c.dirty).length) later();
+  };
+  const later = () => { if(timer.current) clearTimeout(timer.current); timer.current=setTimeout(()=>{timer.current=null;sync();},1200); };
+  useEffect(()=>{
+    let dead=false;
+    (async()=>{
+      if(ref.current.uid!==uid){
+        const d = uid ? await loadJSON("routines:"+uid) : null;
+        if(dead) return;
+        ref.current = {uid, routines:d?.routines||{}, days:d?.days||{}, dirty:d?.dirty||{}};
+        bump(n=>n+1);
+      }
+      if(uid) sync();
+    })();
+    return ()=>{dead=true;};
+  },[uid]);
+  useEffect(()=>{
+    const vis=()=>{ if(document.hidden){ if(timer.current){clearTimeout(timer.current);timer.current=null;sync();} } else if(Date.now()-last.current>15000) sync(); };
+    const on=()=>sync();
+    document.addEventListener("visibilitychange",vis); window.addEventListener("online",on);
+    return ()=>{document.removeEventListener("visibilitychange",vis);window.removeEventListener("online",on);};
+  },[]);
+  const stamp = prev => Math.max(Date.now(), (prev||0)+1);
+  return {
+    status,
+    list: Object.values(ref.current.routines).filter(r=>!r.del).sort((a,b)=>(a.order||0)-(b.order||0)),
+    rec: (rid)=>(k)=>ref.current.days[rid+"|"+k],
+    putDay: (rid,k,patch)=>{ const c=ref.current,q=rid+"|"+k,o=c.days[q]||{v:{}}; const u=stamp(o.u);
+      const v={...(o.v||{}),...(patch.v||{})}; for(const i in v) if(!RT.filled(v[i])&&v[i]!=="") delete v[i];
+      c.days[q]={...o,...patch,v,u}; c.dirty["d|"+q]=u; setStatus("saving"); keep(); later(); },
+    putRoutine: (r)=>{ const c=ref.current,u=stamp(c.routines[r.id]?.u); c.routines[r.id]={...r,u}; c.dirty["r|"+r.id]=u; setStatus("saving"); keep(); later(); },
+  };
+}
+
+function RtIcon({id, size=22, color}) {
+  color = color || rtCol(id).c;
+  const p={width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:color,strokeWidth:1.6,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true};
+  if(id==="piel") return <svg {...p}><path d="M12 3c3.5 4.2 6 7.300 6 10.500a6 6 0 0 1-12 0C6 10.300 8.500 7.200 12 3z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>;
+  if(id==="cuerpo") return <svg {...p}><circle cx="12" cy="5" r="2.200"/><path d="M12 8.500v6M7 10.500c3 1 7 1 10 0M12 14.500L9 21M12 14.500l3 6.500"/></svg>;
+  if(id==="pelo") return <svg {...p}><path d="M6 4c4 3-1 6 2 9s-1 5 1 7M12 4c4 3-1 6 2 9s-1 5 1 7M18 4c2 3-1 6 0 9"/></svg>;
+  if(id==="mente") return <svg {...p}><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></svg>;
+  if(id==="libro") return <svg {...p}><path d="M3 5.500C5.500 4 9 4 12 6c3-2 6.500-2 9-.5V19c-2.500-1.500-6-1.500-9 .5-3-2-6.500-2-9-.5z"/><path d="M12 6v13.500"/></svg>;
+  return <svg {...p}><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.500 6l1 1 2-2M3.500 12l1 1 2-2M3.500 18l1 1 2-2"/></svg>;
+}
+
+function RtCheck({on, onClick, label, disabled, col=RT_COL.base}) {
+  return <button role="checkbox" aria-checked={!!on} aria-label={label} disabled={disabled} onClick={onClick}
+    style={{width:44,height:44,flexShrink:0,margin:"-6px -4px -6px -9px",background:"none",border:"none",cursor:disabled?"default":"pointer",display:"grid",placeItems:"center",opacity:disabled?.45:1}}>
+    <span style={{width:26,height:26,borderRadius:"50%",border:`1.8px solid ${on?col.c:col.c+"99"}`,background:on?col.c:"transparent",display:"grid",placeItems:"center",transition:"all .15s"}}>
+      {on&&<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>}
+    </span></button>;
+}
+const rtChip = (on, col=RT_COL.base) => ({padding:"9px 14px",minHeight:40,borderRadius:20,fontSize:14,cursor:"pointer",border:`1.5px solid ${on?col.c:"#E4D8C8"}`,background:on?col.l:"#fff",color:on?col.t:G.crm,fontWeight:on?600:400});
+const rtLbl = {fontSize:13,color:G.sft,fontWeight:600,margin:"18px 0 8px",display:"block"};
+
+function RoutineHomeCard({store, workoutLog, onNavigate, isEn}) {
+  const k=localDateStr(), h=new Date().getHours();
+  if(!store?.list.length) return null;
+  const ok = h<11?["am","any"]:h<18?["am","mid","any"]:["mid","pm","any"];
+  const ord = h<11?["am","any","mid","pm"]:h<18?["mid","am","any","pm"]:["pm","any","mid","am"];
+  let total=0, done=0; const pend=[];
+  store.list.forEach(r=>{
+    const d=RT.day(r,k,store.rec(r.id),workoutLog,isEn); total+=d.total; done+=d.ok;
+    d.items.forEach(i=>{ const w=(r.sections||[]).find(x=>x.id===i.s.s)?.when||"any";
+      if(i.due&&!i.done&&!i.s.opt&&(i.s.type||"check")==="check"&&ok.includes(w)) pend.push({r,i,w}); });
+  });
+  pend.sort((a,b)=>ord.indexOf(a.w)-ord.indexOf(b.w));
+  const show=pend.slice(0,4), more=pend.length-show.length;
+  return (
+    <div className="card">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+        <div style={{fontSize:11,color:G.sft,letterSpacing:"0.12em",fontWeight:600,textTransform:"uppercase"}}>{isEn?"My routines":"Mis rutinas"}</div>
+        <span style={{fontSize:13,color:G.sft}}>{isEn?`${done} of ${total} today`:`${done} de ${total} hoy`}</span>
+      </div>
+      {show.map(({r,i})=>(
+        <div key={r.id+i.s.id} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0"}}>
+          <RtCheck on={false} col={rtCol(r.icon)} label={i.s.name} onClick={()=>store.putDay(r.id,k,{v:{[i.s.id]:true}})}/>
+          <div style={{flex:1,minWidth:0,fontSize:15,color:G.crm}}>{i.s.name}</div>
+          <span style={{fontSize:12,fontWeight:600,color:rtCol(r.icon).t,background:rtCol(r.icon).l,borderRadius:12,padding:"3px 9px"}}>{r.name}</span>
+        </div>))}
+      {!show.length&&<div style={{fontSize:15,color:G.crm,padding:"6px 0 10px"}}>{done>=total?(isEn?"All done for today.":"Todo listo por hoy."):(isEn?"Nothing pending for now.":"Por ahora no hay nada pendiente.")}</div>}
+      <button onClick={()=>onNavigate("rutinas")} style={{width:"100%",background:"none",border:"none",borderTop:`1px solid ${G.bor}`,padding:"12px 0 2px",marginTop:4,textAlign:"left",fontSize:14,fontWeight:600,color:G.terra,cursor:"pointer"}}>
+        {more>0?(isEn?`See all, ${more} more`:`Ver todo, faltan ${more} más`):(isEn?"See my routines":"Ver mis rutinas")}
+      </button>
+    </div>);
+}
+
+function RoutineDay({r, store, workoutLog, isEn, onBack, onEdit}) {
+  const col=rtCol(r.icon), today=localDateStr(), [k,setK]=useState(today), [rest,setRest]=useState(false), [info,setInfo]=useState(false);
+  const seen=React.useRef(today);
+  useEffect(()=>{ if(seen.current!==today){ if(k===seen.current) setK(today); seen.current=today; } });
+  const rec=store.rec(r.id), d=RT.day(r,k,rec,workoutLog,isEn), v=rec(k)?.v||{}, m=RT.mon(k);
+  const set=(id,val)=>store.putDay(r.id,k,{v:{[id]:val}});
+  const due=d.items.filter(i=>i.due), off=d.items.filter(i=>!i.due);
+  const scales=(r.steps||[]).filter(s=>s.type==="scale"&&!s.multi);
+  const Row=({i,first})=>{
+    const {s}=i, clash=s.avoid&&i.done&&RT.filled(v[s.avoid])&&(r.steps||[]).find(x=>x.id===s.avoid);
+    return (<div style={{display:"flex",gap:10,padding:"12px 0",borderTop:first?"none":`1px solid ${G.bor}`}}>
+      <RtCheck col={col} on={i.done} label={s.name} onClick={()=>set(s.id,i.done?null:true)}/>
+      <div style={{flex:1,minWidth:0,cursor:"pointer"}} onClick={()=>set(s.id,i.done?null:true)}>
+        <div style={{fontSize:16,fontWeight:500,color:i.done?G.sft:G.crm,textDecoration:i.done?"line-through":"none"}}>{s.name}{s.opt&&<span style={{fontSize:13,fontWeight:400,color:G.sft,display:"inline-block",marginLeft:6}}>{isEn?"optional":"opcional"}</span>}</div>
+        {s.note&&<div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginTop:2}}>{s.note}</div>}
+        {(i.why||i.tag)&&<div style={{fontSize:13,color:col.t,fontWeight:600,marginTop:4}}>{i.why||i.tag}</div>}
+        {clash&&<div role="status" style={{fontSize:14,color:G.err,lineHeight:1.45,marginTop:4}}>{isEn?`You already did "${clash.name}" today. Better on another day.`:`Hoy ya hiciste "${clash.name}". Mejor otro día.`}</div>}
+      </div></div>);
+  };
+  const field=(i,first)=>{
+    const s=i.s;
+    if(s.type==="text") return <div key={s.id} style={{padding:"12px 0",borderTop:first?"none":`1px solid ${G.bor}`}}>
+      <label htmlFor={"rt"+s.id} style={{fontSize:16,fontWeight:500,color:G.crm}}>{s.name}</label>
+      {s.note&&<div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginTop:2}}>{s.note}</div>}
+      <textarea id={"rt"+s.id} className="field" rows={3} value={v[s.id]||""} onChange={e=>set(s.id,e.target.value)} style={{marginTop:8,fontSize:16,resize:"vertical"}}/></div>;
+    if(s.type==="scale") return <div key={s.id} role="group" aria-label={s.name} style={{padding:"12px 0",borderTop:first?"none":`1px solid ${G.bor}`}}>
+      <div style={{fontSize:16,fontWeight:500,color:G.crm}}>{s.name}</div>
+      {s.note&&<div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginTop:2}}>{s.note}</div>}
+      <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:10}}>{(s.opts||[]).map((o,n)=>{
+        const on=s.multi?(v[s.id]||[]).includes(n):v[s.id]===n;
+        return <button key={n} aria-pressed={on} style={rtChip(on,col)} onClick={()=>set(s.id,s.multi?(on?v[s.id].filter(x=>x!==n):[...(v[s.id]||[]),n]):(on?null:n))}>{o}</button>;})}</div></div>;
+    return <React.Fragment key={s.id}>{Row({i,first})}</React.Fragment>;
+  };
+  return (
+    <div className="fi">
+      <div style={{display:"flex",justifyContent:"space-between",margin:"-8px -6px 4px"}}>
+        <button onClick={onBack} style={{background:"none",border:"none",fontSize:15,color:col.c,fontWeight:600,padding:"10px 6px",cursor:"pointer"}}>{isEn?"‹ My routines":"‹ Mis rutinas"}</button>
+        <button onClick={onEdit} style={{background:"none",border:"none",fontSize:15,color:col.c,fontWeight:600,padding:"10px 6px",cursor:"pointer"}}>{isEn?"Edit":"Editar"}</button>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:12}}><span style={{width:44,height:44,borderRadius:14,background:col.l,display:"grid",placeItems:"center",flexShrink:0}}><RtIcon id={r.icon} size={24}/></span><div className="serif" style={{fontSize:28,fontWeight:400,color:col.t,lineHeight:1.15}}>{r.name}</div></div>
+      <div style={{fontSize:14,color:G.sft,margin:"4px 0 14px"}}>{k===today?(isEn?"Today, ":"Hoy, "):""}{RT.fmt(k,isEn,{weekday:"long",day:"numeric",month:"long"})}</div>
+      <div style={{display:"flex",alignItems:"center",margin:"0 -8px 14px"}}>
+        <button aria-label={isEn?"Previous week":"Semana anterior"} onClick={()=>setK(RT.add(m,-1))} style={{width:28,height:52,background:"none",border:"none",fontSize:22,color:G.sft,cursor:"pointer"}}>‹</button>
+        <div style={{flex:1,display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))"}}>{(isEn?"MTWTFSS":"LMMJVSD").split("").map((l,i)=>{
+          const x=RT.add(m,i), fut=x>today, q=fut||!rec(x)?null:RT.day(r,x,rec,workoutLog,isEn), p=q&&q.total?q.ok/q.total:0, C=2*Math.PI*16;
+          return <button key={x} disabled={fut} aria-current={x===k?"date":undefined} aria-label={RT.fmt(x,isEn,{weekday:"long",day:"numeric"})} onClick={()=>setK(x)}
+            style={{background:"none",border:"none",padding:0,cursor:fut?"default":"pointer",opacity:fut?.4:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3}}>
+            <span style={{fontSize:12,color:x===k?G.crm:G.sft,fontWeight:x===k?700:400}}>{l}</span>
+            <svg width="38" height="38" viewBox="0 0 38 38"><circle cx="19" cy="19" r="16" fill={x===k?col.l:"none"} stroke="#EDE6DC" strokeWidth="3"/>
+              {p>0&&<circle cx="19" cy="19" r="16" fill="none" stroke={col.c} strokeWidth="3" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C*(1-p)} transform="rotate(-90 19 19)"/>}
+              <text x="19" y="23.500" textAnchor="middle" fill={G.crm} style={{fontSize:13,fontWeight:x===k?700:400}}>{RT.dt(x).getDate()}</text></svg>
+          </button>;})}</div>
+        <button aria-label={isEn?"Next week":"Semana siguiente"} disabled={RT.add(m,7)>today} onClick={()=>{const n=RT.add(m,7);setK(RT.add(n,6)>today?today:n);}} style={{width:28,height:52,background:"none",border:"none",fontSize:22,color:G.sft,cursor:"pointer",opacity:RT.add(m,7)>today?.25:1}}>›</button>
+      </div>
+      {r.dates?.[k]&&<div style={{background:G.goldLight,borderRadius:14,padding:"12px 14px",fontSize:15,lineHeight:1.45,color:"#4A3A12",marginBottom:12}}>{r.dates[k]}</div>}
+      {r.toggle&&<div role="group" aria-label={r.toggle.label} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:14}}>
+        <span style={{fontSize:15,color:G.crm}}>{r.toggle.label}</span>
+        <span style={{display:"flex",gap:6}}>{[[true,isEn?"Yes":"Sí"],[false,"No"]].map(([b,l])=><button key={l} aria-pressed={d.sw===b} style={{...rtChip(d.sw===b,col),minWidth:54}} onClick={()=>store.putDay(r.id,k,{sw:b})}>{l}</button>)}</span>
+      </div>}
+      {(r.sections||[]).map(sec=>{const it=due.filter(i=>i.s.s===sec.id); if(!it.length) return null;
+        return <div key={sec.id} className="card" style={{paddingTop:14,paddingBottom:6}}>
+          <div className="serif" style={{fontSize:19,fontWeight:500,color:col.t}}>{sec.name}</div>
+          {it.map((i,n)=>field(i,n===0))}</div>;})}
+      {!d.items.length&&<div className="card" style={{fontSize:15,color:G.sft,lineHeight:1.5}}>{isEn?"Nothing here for this day. Tap Edit to add steps.":"No hay pasos para este día. Toca Editar para agregarlos."}</div>}
+      {off.length>0&&<div className="card" style={{padding:"4px 16px"}}>
+        <button aria-expanded={rest} onClick={()=>setRest(!rest)} style={{width:"100%",display:"flex",justifyContent:"space-between",background:"none",border:"none",padding:"12px 0",fontSize:15,color:G.crm,cursor:"pointer"}}><span>{isEn?`Not today (${off.length})`:`Hoy no toca (${off.length})`}</span><span style={{color:G.sft}}>{rest?"−":"+"}</span></button>
+        {rest&&off.map((i,n)=>field(i,false))}</div>}
+      {scales.map(s=>{const days=[...Array(14)].map((_,i)=>RT.add(today,i-13)), top=Math.max(1,(s.opts||[]).length-1), any=days.some(x=>typeof rec(x)?.v?.[s.id]==="number"); if(!any) return null;
+        return <div key={s.id} className="card"><div style={{fontSize:15,fontWeight:500,color:G.crm}}>{s.name}</div><div style={{fontSize:13,color:G.sft,marginBottom:10}}>{isEn?"Last 14 days":"Últimos 14 días"}, {isEn?"from":"de"} "{s.opts[0]}" {isEn?"to":"a"} "{s.opts[top]}"</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(14,minmax(0,1fr))",gap:4,alignItems:"end",height:84}}>{days.map(x=>{const n=rec(x)?.v?.[s.id],has=typeof n==="number";
+            return <div key={x} title={x+(has?": "+s.opts[n]:"")} style={{display:"flex",flexDirection:"column",justifyContent:"flex-end",alignItems:"center",gap:4,height:"100%"}}><span style={{width:"100%",borderRadius:"4px 4px 0 0",height:has?8+n*(52/top):2,background:has?col.c:"#E4DCD0"}}/><span style={{fontSize:11,color:G.sft}}>{RT.dt(x).getDate()}</span></div>;})}</div></div>;})}
+      {r.info&&<div className="card" style={{padding:"4px 16px"}}>
+        <button aria-expanded={info} onClick={()=>setInfo(!info)} style={{width:"100%",display:"flex",justifyContent:"space-between",background:"none",border:"none",padding:"12px 0",fontSize:15,color:G.crm,cursor:"pointer"}}><span>{isEn?"Notes":"Notas"}</span><span style={{color:G.sft}}>{info?"−":"+"}</span></button>
+        {info&&<div style={{fontSize:15,color:G.crm,lineHeight:1.55,whiteSpace:"pre-line",paddingBottom:14}}>{r.info}</div>}</div>}
+      <div role="status" style={{fontSize:13,color:G.sft,textAlign:"center",padding:"4px 0"}}>{store.status==="saving"?(isEn?"Saving…":"Guardando…"):store.status==="local"?(isEn?"Saved on this phone. It will upload when you're online.":"Guardado en este celular. Se sube cuando haya conexión."):store.status==="ok"?(isEn?"Saved":"Guardado"):""}</div>
+    </div>);
+}
+
+function RtDate({label, value, onSet, isEn}) {
+  return <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"6px 0",minHeight:44}}>
+    <span style={{fontSize:15,color:G.crm}}>{label}</span>
+    <span style={{display:"flex",alignItems:"center"}}>
+      <span style={{position:"relative",display:"inline-flex",alignItems:"center",minHeight:40,padding:"0 6px"}}>
+        <span aria-hidden="true" style={{fontSize:15,color:rtCol("base").c,fontWeight:600}}>{value?RT.fmt(value,isEn,{day:"numeric",month:"short",year:"numeric"}):(isEn?"+ date":"+ fecha")}</span>
+        <input type="date" aria-label={label} value={value||""} onChange={e=>onSet(e.target.value||undefined)} onClick={e=>{try{e.target.showPicker?.();}catch(_){}}} style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:0,cursor:"pointer"}}/>
+      </span>
+      {value&&<button aria-label={(isEn?"Clear ":"Quitar ")+label} onClick={()=>onSet(undefined)} style={{background:"none",border:"none",width:36,height:40,fontSize:15,color:G.sft,cursor:"pointer"}}>✕</button>}
+    </span></div>;
+}
+
+function RoutineStepSheet({r, step, isNew, isEn, onSave, onDelete, onClose}) {
+  const [s,setS]=useState({type:"check",freq:{t:"daily"},...step}), up=p=>setS(o=>({...o,...p})), f=s.freq||{t:"daily"};
+  const [optTxt,setOptTxt]=useState((s.opts||[]).join(", ")), [dates,setDates]=useState(!!(s.from||s.to||s.pf));
+  const opts=optTxt.split(",").map(x=>x.trim()).filter(Boolean);
+  const bad=!s.name?.trim()||(s.type==="scale"&&opts.length<2)||(f.t==="dows"&&!(f.days||[]).length);
+  const D=isEn?["Su","Mo","Tu","We","Th","Fr","Sa"]:["Do","Lu","Ma","Mi","Ju","Vi","Sá"];
+  const Num=({lo})=><span style={{display:"inline-flex",alignItems:"center",gap:4}}>
+    <button aria-label={isEn?"Less":"Menos"} style={{...rtChip(false),width:44,padding:0,fontSize:20}} onClick={()=>up({freq:{...f,n:Math.max(lo,(f.n||lo)-1)}})}>−</button>
+    <b style={{minWidth:30,textAlign:"center",fontSize:17}}>{f.n||lo}</b>
+    <button aria-label={isEn?"More":"Más"} style={{...rtChip(false),width:44,padding:0,fontSize:20}} onClick={()=>up({freq:{...f,n:Math.min(f.t==="week"?7:60,(f.n||lo)+1)}})}>+</button></span>;
+  return ReactDOM.createPortal(
+    <div className="ov" style={{zIndex:120}} onClick={onClose}><div className="mb su" role="dialog" aria-label={isEn?"Step":"Paso"} onClick={e=>e.stopPropagation()}>
+      <div className="dh"/>
+      <div className="serif" style={{fontSize:22,color:G.crm}}>{isNew?(isEn?"New step":"Paso nuevo"):(isEn?"Edit step":"Editar paso")}</div>
+      <label style={rtLbl} htmlFor="rtn">{isEn?"Name":"Nombre"}</label>
+      <input id="rtn" className="field" style={{fontSize:16}} value={s.name||""} onChange={e=>up({name:e.target.value})} placeholder={isEn?"Hand cream":"Crema de manos"}/>
+      <label style={rtLbl} htmlFor="rto">{isEn?"How to do it (optional)":"Cómo se hace (opcional)"}</label>
+      <textarea id="rto" className="field" rows={2} style={{fontSize:16,resize:"vertical"}} value={s.note||""} onChange={e=>up({note:e.target.value})}/>
+      <span style={rtLbl}>{isEn?"How do you log it?":"¿Cómo lo registras?"}</span>
+      <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{[["check",isEn?"Tick it":"Lo marco"],["scale",isEn?"Pick an option":"Elijo una opción"],["text",isEn?"Write":"Escribo"]].map(([t,l])=><button key={t} aria-pressed={s.type===t} style={rtChip(s.type===t)} onClick={()=>up({type:t})}>{l}</button>)}</div>
+      {s.type==="scale"&&<><label style={rtLbl} htmlFor="rtp">{isEn?"Options, separated by commas":"Opciones, separadas por comas"}</label>
+        <input id="rtp" className="field" style={{fontSize:16}} value={optTxt} onChange={e=>setOptTxt(e.target.value)} placeholder={isEn?"Low, Medium, High":"Nada, Un poco, Bastante"}/>
+        <label style={{display:"flex",alignItems:"center",gap:10,fontSize:15,color:G.crm,marginTop:8,minHeight:44}}><input type="checkbox" checked={!!s.multi} onChange={e=>up({multi:e.target.checked})} style={{width:20,height:20,accentColor:rtCol("base").c}}/>{isEn?"I can pick more than one":"Puedo elegir varias"}</label></>}
+      <span style={rtLbl}>{isEn?"How often?":"¿Cada cuánto?"}</span>
+      <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{[["daily",isEn?"Every day":"Todos los días"],["every",isEn?"Every X days":"Cada X días"],["week",isEn?"X times a week":"X veces por semana"],["dows",isEn?"Set days":"Días fijos"]].map(([t,l])=><button key={t} aria-pressed={f.t===t} style={rtChip(f.t===t)} onClick={()=>up({freq:{t,...(t==="every"||t==="week"?{n:2}:t==="dows"?{days:[]}:{})}})}>{l}</button>)}</div>
+      {f.t==="every"&&<div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,fontSize:15}}>{isEn?"Every":"Cada"} {Num({lo:2})} {isEn?"days":"días"}</div>}
+      {f.t==="week"&&<div style={{display:"flex",alignItems:"center",gap:10,marginTop:12,fontSize:15}}>{Num({lo:1})} {isEn?"times a week":(f.n===1?"vez por semana":"veces por semana")}</div>}
+      {f.t==="dows"&&<div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:5,marginTop:12}}>{[1,2,3,4,5,6,0].map(i=>{const on=(f.days||[]).includes(i);return <button key={i} aria-pressed={on} style={{...rtChip(on),padding:0,borderRadius:12}} onClick={()=>up({freq:{...f,days:on?f.days.filter(x=>x!==i):[...(f.days||[]),i]}})}>{D[i]}</button>;})}</div>}
+      {r.toggle&&<><span style={rtLbl}>{r.toggle.label}</span><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{[[undefined,isEn?"Always":"Siempre"],["on",isEn?"Only if yes":"Solo si es sí"],["off",isEn?"Only if no":"Solo si es no"]].map(([c,l])=><button key={l} aria-pressed={s.cond===c} style={rtChip(s.cond===c)} onClick={()=>up({cond:c})}>{l}</button>)}</div></>}
+      {(r.sections||[]).length>1&&<><label style={rtLbl} htmlFor="rts">{isEn?"Section":"Parte de la rutina"}</label><select id="rts" className="sel" style={{fontSize:16}} value={s.s} onChange={e=>up({s:e.target.value})}>{r.sections.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></>}
+      {s.type==="check"&&<label style={{display:"flex",alignItems:"center",gap:10,fontSize:15,color:G.crm,marginTop:14,minHeight:44}}><input type="checkbox" checked={!!s.opt} onChange={e=>up({opt:e.target.checked})} style={{width:20,height:20,accentColor:rtCol("base").c}}/>{isEn?"Optional: it doesn't count in my progress":"Opcional: no cuenta en mi avance"}</label>}
+      <button aria-expanded={dates} onClick={()=>setDates(!dates)} style={{background:"none",border:"none",color:rtCol("base").c,fontWeight:600,fontSize:15,padding:"12px 0",cursor:"pointer"}}>{isEn?"Dates and pauses":"Fechas y pausas"} {dates?"−":"+"}</button>
+      {dates&&<div style={{background:"#fff",borderRadius:14,padding:"6px 14px"}}>
+        <RtDate isEn={isEn} label={isEn?"Starts":"Empieza"} value={s.from} onSet={x=>up({from:x})}/><RtDate isEn={isEn} label={isEn?"Ends":"Termina"} value={s.to} onSet={x=>up({to:x})}/>
+        <RtDate isEn={isEn} label={isEn?"Pause from":"Pausa desde"} value={s.pf} onSet={x=>up({pf:x})}/>{s.pf&&<RtDate isEn={isEn} label={isEn?"Pause until":"Pausa hasta"} value={s.pt} onSet={x=>up({pt:x})}/>}
+        {s.from&&s.to&&<label style={{display:"flex",alignItems:"center",gap:10,fontSize:15,color:G.crm,minHeight:44}}><input type="checkbox" checked={!!s.count} onChange={e=>up({count:e.target.checked})} style={{width:20,height:20,accentColor:rtCol("base").c}}/>{isEn?"Count the days (Day 3 of 30)":"Contar los días (Día 3 de 30)"}</label>}
+      </div>}
+      {s.type==="check"&&(r.steps||[]).filter(x=>x.id!==s.id&&(x.type||"check")==="check").length>0&&<><label style={rtLbl} htmlFor="rta">{isEn?"Never on the same day as":"Nunca el mismo día que"}</label><select id="rta" className="sel" style={{fontSize:16}} value={s.avoid||""} onChange={e=>up({avoid:e.target.value||undefined})}><option value="">{isEn?"No restriction":"Sin restricción"}</option>{r.steps.filter(x=>x.id!==s.id&&(x.type||"check")==="check").map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></>}
+      <button className="btn bw" style={{background:rtCol("base").c,marginTop:22,fontSize:16}} disabled={bad} onClick={()=>{const o={...s,name:s.name.trim(),opts:s.type==="scale"?opts:undefined};if(s.type!=="check"){delete o.opt;delete o.avoid;}onSave(o);}}>{isEn?"Done":"Listo"}</button>
+      <div style={{display:"flex",justifyContent:"space-between",marginTop:6}}>
+        <button onClick={onClose} style={{background:"none",border:"none",padding:"12px 4px",fontSize:15,color:G.sft,cursor:"pointer"}}>{isEn?"Cancel":"Cancelar"}</button>
+        {!isNew&&<button onClick={onDelete} style={{background:"none",border:"none",padding:"12px 4px",fontSize:15,color:G.err,cursor:"pointer"}}>{isEn?"Delete step":"Eliminar paso"}</button>}
+      </div>
+    </div></div>, document.body);
+}
+
+function RoutineEditor({initial, isEn, onSave, onCancel, onDelete}) {
+  const [r,setR]=useState(()=>JSON.parse(JSON.stringify(initial))), up=p=>setR(o=>({...o,...p}));
+  const [sheet,setSheet]=useState(null), [del,setDel]=useState(false), [err,setErr]=useState(""), [nd,setNd]=useState({});
+  const [adv,setAdv]=useState(!!(initial.info||initial.toggle||Object.keys(initial.dates||{}).length));
+  const isNew=!initial.u, dirty=JSON.stringify(r)!==JSON.stringify(initial), [leave,setLeave]=useState(false);
+  const sec=(id,p)=>up({sections:r.sections.map(x=>x.id===id?{...x,...p}:x)});
+  const move=(id,dir)=>setR(o=>{const a=[...o.steps],i=a.findIndex(x=>x.id===id);let j=i+dir;while(a[j]&&a[j].s!==a[i].s)j+=dir;if(!a[j])return o;[a[i],a[j]]=[a[j],a[i]];return {...o,steps:a};});
+  const freqTxt=s=>{const f=s.freq||{t:"daily"},D=isEn?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["dom","lun","mar","mié","jue","vie","sáb"];
+    return f.t==="every"?(isEn?`Every ${f.n} days`:`Cada ${f.n} días`):f.t==="week"?(isEn?`${f.n}× a week`:`${f.n} ${f.n===1?"vez":"veces"} por semana`):f.t==="dows"?[1,2,3,4,5,6,0].filter(i=>(f.days||[]).includes(i)).map(i=>D[i]).join(", "):(isEn?"Every day":"Todos los días");};
+  const add=(sid)=>setSheet({isNew:true,step:{id:RT.id(),s:sid}});
+  const ICON=[["piel",isEn?"Skin":"Piel"],["cuerpo",isEn?"Body":"Cuerpo"],["pelo",isEn?"Hair":"Pelo"],["mente",isEn?"Mind":"Mente"],["libro",isEn?"Reading":"Lectura"],["lista",isEn?"Other":"Otra"]];
+  const tg=r.toggle?.def;
+  return (
+    <div className="fi">
+      <div style={{display:"flex",justifyContent:"space-between",margin:"-8px -6px 4px"}}>
+        <button onClick={()=>dirty&&!leave?setLeave(true):onCancel()} style={{background:"none",border:"none",fontSize:15,color:G.sft,padding:"10px 6px",cursor:"pointer"}}>{leave?(isEn?"Leave without saving?":"¿Salir sin guardar?"):(isEn?"Cancel":"Cancelar")}</button>
+      </div>
+      <div className="serif" style={{fontSize:28,color:G.crm}}>{isNew?(isEn?"New routine":"Rutina nueva"):(isEn?"Edit routine":"Editar rutina")}</div>
+      <label style={rtLbl} htmlFor="rrn">{isEn?"Name":"Nombre"}</label>
+      <input id="rrn" className="field" style={{fontSize:16,background:"#fff"}} value={r.name} onChange={e=>{up({name:e.target.value});setErr("");}} placeholder={isEn?"Night skincare":"Piel de noche"}/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:6,margin:"14px 0 20px"}}>{ICON.map(([id,l])=>{const on=r.icon===id;return <button key={id} aria-pressed={on} onClick={()=>up({icon:id})} style={{background:on?rtCol(id).l:"#fff",border:`1.5px solid ${on?rtCol(id).c:"#ECE3D6"}`,borderRadius:14,padding:"9px 0 7px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4}}><RtIcon id={id}/><span style={{fontSize:11,color:G.crm}}>{l}</span></button>;})}</div>
+      {r.sections.map((x,xi)=>{const st=r.steps.filter(s=>s.s===x.id);return <div key={x.id} className="card">
+        <input aria-label={isEn?"Section name":"Nombre de la parte"} className="serif" value={x.name} onChange={e=>sec(x.id,{name:e.target.value})} style={{width:"100%",border:"none",outline:"none",background:"none",fontSize:19,fontWeight:500,color:G.crm,fontFamily:"'Fraunces',serif",padding:"2px 0"}}/>
+        <select aria-label={isEn?"Time of day":"Momento del día"} value={x.when||"any"} onChange={e=>sec(x.id,{when:e.target.value})} style={{border:"none",background:"none",fontSize:14,color:G.sft,padding:"6px 0",marginLeft:-4}}>
+          {[["any",isEn?"Any time":"A cualquier hora"],["am",isEn?"Morning":"En la mañana"],["mid",isEn?"Midday or afternoon":"Mediodía o tarde"],["pm",isEn?"Evening":"En la noche"]].map(([a,b])=><option key={a} value={a}>{b}</option>)}</select>
+        {st.map((s,i)=><div key={s.id} style={{display:"flex",alignItems:"center",borderTop:`1px solid ${G.bor}`}}>
+          <button onClick={()=>setSheet({step:s})} style={{flex:1,minWidth:0,textAlign:"left",background:"none",border:"none",padding:"11px 0",cursor:"pointer"}}><span style={{display:"block",fontSize:16,color:G.crm}}>{s.name}</span><span style={{display:"block",fontSize:13,color:G.sft,marginTop:2}}>{freqTxt(s)}{r.toggle&&s.cond?(r.toggle.def==="gym"?(s.cond==="on"?(isEn?", gym days":", con gym"):(isEn?", no gym":", sin gym")):(s.cond==="on"?(isEn?", if yes":", si es sí"):(isEn?", if no":", si es no"))):""}{s.opt?(isEn?", optional":", opcional"):""}</span></button>
+          {[[-1,"↑",isEn?"Move up":"Subir"],[1,"↓",isEn?"Move down":"Bajar"]].map(([dir,g,l])=><button key={dir} aria-label={`${l}: ${s.name}`} disabled={dir<0?i===0:i===st.length-1} onClick={()=>move(s.id,dir)} style={{width:36,height:44,background:"none",border:"none",fontSize:17,color:G.sft,cursor:"pointer",opacity:(dir<0?i===0:i===st.length-1)?.25:1}}>{g}</button>)}
+        </div>)}
+        <button className="afb" style={{fontSize:15,color:rtCol(r.icon).t}} onClick={()=>add(x.id)}>{isEn?"+ Add step":"+ Agregar paso"}</button>
+        {!st.length&&r.sections.length>1&&<button onClick={()=>up({sections:r.sections.filter(q=>q.id!==x.id)})} style={{background:"none",border:"none",fontSize:14,color:G.err,padding:"6px 0",cursor:"pointer"}}>{isEn?"Remove this section":"Quitar esta parte"}</button>}
+      </div>;})}
+      <button onClick={()=>up({sections:[...r.sections,{id:RT.id(),name:isEn?"New section":"Otra parte",when:"any"}]})} style={{background:"none",border:"none",fontSize:15,color:rtCol("base").c,fontWeight:600,padding:"8px 0 14px",cursor:"pointer"}}>{isEn?"+ Another section (morning, evening…)":"+ Otra parte (mañana, noche…)"}</button>
+      <div className="card" style={{padding:"4px 16px"}}>
+        <button aria-expanded={adv} onClick={()=>setAdv(!adv)} style={{width:"100%",display:"flex",justifyContent:"space-between",background:"none",border:"none",padding:"12px 0",fontSize:15,color:G.crm,cursor:"pointer"}}><span>{isEn?"More options":"Más opciones"}</span><span style={{color:G.sft}}>{adv?"−":"+"}</span></button>
+        {adv&&<div style={{paddingBottom:14}}>
+          <span style={{...rtLbl,marginTop:4}}>{isEn?"Does it change from day to day?":"¿Cambia según el día?"}</span>
+          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{[[undefined,isEn?"No":"No"],["gym",isEn?"With the gym":"Según el gym"],["alt",isEn?"Every other day":"Un día sí y otro no"]].map(([t,l])=><button key={l} aria-pressed={tg===t} style={rtChip(tg===t)} onClick={()=>up({toggle:t?{def:t,label:t==="gym"?(isEn?"Gym today?":"¿Hoy hay gym?"):(isEn?"Is it today?":"¿Hoy toca?"),start:localDateStr()}:undefined})}>{l}</button>)}</div>
+          {r.toggle&&<><label style={rtLbl} htmlFor="rrq">{isEn?"Question I'll see each day":"Pregunta que voy a ver cada día"}</label><input id="rrq" className="field" style={{fontSize:16}} value={r.toggle.label} onChange={e=>up({toggle:{...r.toggle,label:e.target.value}})}/></>}
+          <span style={rtLbl}>{isEn?"Reminders for a date":"Avisos para una fecha"}</span>
+          {Object.entries(r.dates||{}).sort().filter(([d])=>d>=localDateStr()).map(([d,t])=><div key={d} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"6px 0",fontSize:14,lineHeight:1.45,color:G.crm}}><b style={{whiteSpace:"nowrap"}}>{RT.fmt(d,isEn)}</b><span style={{flex:1}}>{t}</span><button aria-label={isEn?"Remove":"Quitar"} onClick={()=>{const x={...r.dates};delete x[d];up({dates:x});}} style={{background:"none",border:"none",color:G.sft,width:36,height:30,cursor:"pointer"}}>✕</button></div>)}
+          <RtDate isEn={isEn} label={isEn?"New reminder":"Aviso nuevo"} value={nd.d} onSet={d=>setNd({...nd,d})}/>
+          {nd.d&&<div style={{display:"flex",gap:8}}><input aria-label={isEn?"Reminder text":"Texto del aviso"} className="field" style={{fontSize:16}} value={nd.t||""} onChange={e=>setNd({...nd,t:e.target.value})}/><button className="btn" disabled={!nd.t?.trim()} onClick={()=>{up({dates:{...(r.dates||{}),[nd.d]:nd.t.trim()}});setNd({});}}>{isEn?"Add":"Agregar"}</button></div>}
+          <label style={rtLbl} htmlFor="rri">{isEn?"Notes":"Notas"}</label><textarea id="rri" className="field" rows={4} style={{fontSize:16,resize:"vertical"}} value={r.info||""} onChange={e=>up({info:e.target.value})}/>
+        </div>}
+      </div>
+      {err&&<div role="alert" style={{fontSize:15,color:G.err,marginBottom:10}}>{err}</div>}
+      <button className="btn bw" style={{background:rtCol("base").c,fontSize:16}} onClick={()=>{
+        if(!r.name.trim()) return setErr(isEn?"Give your routine a name.":"Ponle un nombre a la rutina.");
+        if(!r.steps.length) return setErr(isEn?"Add at least one step.":"Agrega al menos un paso.");
+        onSave({...r,name:r.name.trim(),sections:r.sections.map(x=>({...x,name:x.name.trim()||(isEn?"Steps":"Pasos")}))});}}>{isEn?"Save routine":"Guardar rutina"}</button>
+      {!isNew&&<button onClick={()=>del?onDelete():setDel(true)} style={{width:"100%",background:"none",border:"none",fontSize:15,color:G.err,padding:"16px 0",cursor:"pointer"}}>{del?(isEn?"Tap again to delete the whole routine":"Toca otra vez para eliminar toda la rutina"):(isEn?"Delete routine":"Eliminar rutina")}</button>}
+      {sheet&&<RoutineStepSheet key={sheet.step.id} r={r} {...sheet} isEn={isEn} onClose={()=>setSheet(null)}
+        onSave={s=>{up({steps:sheet.isNew?[...r.steps,s]:r.steps.map(x=>x.id===s.id?s:x)});setSheet(null);setErr("");}}
+        onDelete={()=>{up({steps:r.steps.filter(x=>x.id!==sheet.step.id).map(x=>x.avoid===sheet.step.id?{...x,avoid:undefined}:x)});setSheet(null);}}/>}
+    </div>);
+}
+
+function RutinasScreen({store, workoutLog, isEn, showToast}) {
+  const [open,setOpen]=useState(null), [edit,setEdit]=useState(null), k=localDateStr();
+  const top=()=>window.scrollTo(0,0);
+  const cur=open&&store.list.find(r=>r.id===open);
+  if(edit) return <RoutineEditor key={edit.id} initial={edit} isEn={isEn} onCancel={()=>{setEdit(null);top();}}
+    onSave={r=>{store.putRoutine(r);setEdit(null);setOpen(r.id);top();showToast(isEn?"Routine saved":"Rutina guardada");}}
+    onDelete={()=>{store.putRoutine({...edit,del:true});setEdit(null);setOpen(null);top();showToast(isEn?"Routine deleted":"Rutina eliminada");}}/>;
+  if(cur) return <RoutineDay key={cur.id} r={cur} store={store} workoutLog={workoutLog} isEn={isEn} onBack={()=>{setOpen(null);top();}} onEdit={()=>{setEdit(cur);top();}}/>;
+  return (
+    <div className="fi">
+      <div className="serif" style={{fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"My routines":"Mis rutinas"}</div>
+      <div style={{fontSize:15,color:G.sft,marginBottom:18,lineHeight:1.5}}>{store.list.length?(isEn?"Each one shows only what's due today.":"Cada una te muestra solo lo que toca hoy."):(isEn?"Build a routine for whatever you want to look after: skin, reading, writing at night. Start with two or three steps.":"Arma una rutina para lo que quieras cuidar: la piel, leer, escribir en la noche. Empieza con dos o tres pasos.")}</div>
+      {store.list.map(r=>{const d=RT.day(r,k,store.rec(r.id),workoutLog,isEn), all=d.total>0&&d.ok>=d.total;
+        return <button key={r.id} onClick={()=>{setOpen(r.id);top();}} className="card" style={{width:"100%",textAlign:"left",display:"flex",gap:14,alignItems:"center",cursor:"pointer"}}>
+          <span style={{width:44,height:44,borderRadius:12,background:rtCol(r.icon).l,flexShrink:0,display:"grid",placeItems:"center"}}><RtIcon id={r.icon}/></span>
+          <span style={{flex:1,minWidth:0}}><span style={{display:"block",fontSize:17,fontWeight:500,color:G.crm}}>{r.name}</span>
+            <span style={{display:"block",fontSize:14,color:all?rtCol(r.icon).t:G.sft,fontWeight:all?600:400,margin:"2px 0 8px"}}>{all?(isEn?"Done for today":"Lista por hoy"):d.total?(isEn?`${d.ok} of ${d.total} today`:`${d.ok} de ${d.total} hoy`):(isEn?"Nothing due today":"Hoy no toca nada")}</span>
+            <span className="bar" style={{display:"block",height:5,background:rtCol(r.icon).l}}><span className="bf" style={{display:"block",height:"100%",width:(d.total?100*d.ok/d.total:0)+"%",background:rtCol(r.icon).c}}/></span></span>
+          <span style={{color:G.mtx,fontSize:20}}>›</span></button>;})}
+      <button className="btn bw" style={{background:rtCol("base").c,fontSize:16,marginTop:6}} onClick={()=>{setEdit({id:RT.id(),name:"",icon:"lista",order:Date.now(),sections:[{id:"a",name:isEn?"Steps":"Pasos",when:"any"}],steps:[]});top();}}>{isEn?"Create a routine":"Crear una rutina"}</button>
+    </div>);
+}
+// ─── FIN MIS RUTINAS ───
+
 function App() {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
@@ -22553,7 +22981,7 @@ function App() {
   useEffect(()=>{
     loadJSON("breather_pos").then(p=>{ if(p) setBreatherPos(p); });
   },[]);
-  const [activeLab, setActiveLab] = useState(null); // {n, title, startDate, completedDays:[]}
+  const [activeLabSaved, setActiveLab] = useState(null); const activeLab = LABS_ON ? activeLabSaved : null; // {n, title, startDate, completedDays:[]}
   const [labCompletions, setLabCompletions] = useState([]); // [{n, completedAt, response, tag}]
   const [labResponses, setLabResponses] = useState({}); // {labN: [{date, response, tag}]}
   const [profile, setProfile] = useState(null);
@@ -22644,6 +23072,8 @@ function App() {
       return false;
     }
   };
+
+  const routines = useRoutines(authUser, refreshSession);
 
   // Reintenta todos los syncs pendientes. Se llama al recuperar conexión y al abrir la app.
   const flushPendingSync = async (user) => {
@@ -23373,7 +23803,8 @@ function App() {
 
       {/* Content */}
       <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 90px"}}>
-        {screen==="home"&&<HomeScreen profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
+        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast}/></HistorialErrorBoundary>}
+        {screen==="home"&&<HomeScreen routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
   if(!activeLab) return;
   const today = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
   const completedDays = activeLab.completedDays || [];
@@ -23425,7 +23856,7 @@ function App() {
         {screen==="proyectos"&&(
           <HistorialErrorBoundary>
             <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
-              {[["manifestacion",isEn?"Vision":"Visión"],["ritual","Premise"],["proyectos",isEn?"Projects":"Proyectos"],["labs","Labs"],["diario",isEn?"Journal":"Diario"],["calma",isEn?"Calm":"Calma"]].map(([t,l])=>(
+              {[["manifestacion",isEn?"Vision":"Visión"],["ritual","Premise"],["proyectos",isEn?"Projects":"Proyectos"],...(LABS_ON?[["labs","Labs"]]:[]),["diario",isEn?"Journal":"Diario"],["calma",isEn?"Calm":"Calma"]].map(([t,l])=>(
                 <button key={t} className={t==="proyectos"?"on":""} onClick={()=>{
                   if(t==="proyectos") return;
                   try{ if(t==="calma") localStorage.setItem("fund_open_calma","1"); else localStorage.setItem("fund_vision_tab", t); }catch(e){}
@@ -23441,12 +23872,14 @@ function App() {
             <div style={{fontFamily:"'Fraunces',serif",fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"More":"Más"}</div>
             <div style={{fontSize:14,color:G.sft,marginBottom:20}}>{isEn?"Resources and tools":"Recursos y herramientas"}</div>
             {(isEn ? [
+              {ic:"",title:"My routines",sub:"Skin, hair, reading, whatever you look after",screen:"rutinas"},
               {ic:"",title:"My Achievements",sub:"Unlocked badges and milestones",screen:"logros"},
               {ic:"",title:"Progress photos",sub:"Visual record of your transformation",screen:"progress"},
               {ic:"",title:"Learn",sub:"Science without the noise — 20 articles",screen:"learn"},
               {ic:"",title:"Supplements",sub:"Personalized protocol for your profile",screen:"supps"},
               {ic:"",title:"À la carte",sub:"Personalized plan for your day",screen:"disenado"},
             ] : [
+              {ic:"",title:"Mis rutinas",sub:"Piel, pelo, lectura, lo que quieras cuidar",screen:"rutinas"},
               {ic:"",title:"Mis Logros",sub:"Badges y hitos desbloqueados",screen:"logros"},
               {ic:"",title:"Fotos de progreso",sub:"Registro visual de tu transformación",screen:"progress"},
               {ic:"",title:"Aprende",sub:"Ciencia sin ruido — 20 artículos",screen:"learn"},
