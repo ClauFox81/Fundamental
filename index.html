@@ -23251,7 +23251,9 @@ function App() {
     } catch(e) { return {ok:false, data:null, reason:"network"}; }
   };
 
+  const [rutinasTap, setRutinasTap] = useState(0);
   const navigateTo = (dest) => {
+    if(dest==="rutinas") setRutinasTap(n=>n+1);
     if(dest && dest.startsWith("log_search:")) {
       setLogSearchQuery(dest.replace("log_search:",""));
       setScreen("log");
@@ -23753,6 +23755,7 @@ function App() {
     {id:"home",l:isEn?"Home":"Inicio",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>},
     {id:"log",l:isEn?"Log":"Registro",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>},
     {id:"gym",l:"Gym",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>},
+    {id:"rutinas",l:isEn?"Routines":"Rutinas",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>},
     {id:"bitacora",l:isEn?"Journal":"Bitácora",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>},
     {id:"healing",l:isEn?"Vision":"Visión",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>},
   ];
@@ -23803,7 +23806,7 @@ function App() {
 
       {/* Content */}
       <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 90px"}}>
-        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast}/></HistorialErrorBoundary>}
+        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast}/></HistorialErrorBoundary>}
         {screen==="home"&&<HomeScreen routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
   if(!activeLab) return;
   const today = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
@@ -23872,14 +23875,12 @@ function App() {
             <div style={{fontFamily:"'Fraunces',serif",fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"More":"Más"}</div>
             <div style={{fontSize:14,color:G.sft,marginBottom:20}}>{isEn?"Resources and tools":"Recursos y herramientas"}</div>
             {(isEn ? [
-              {ic:"",title:"My routines",sub:"Skin, hair, reading, whatever you look after",screen:"rutinas"},
               {ic:"",title:"My Achievements",sub:"Unlocked badges and milestones",screen:"logros"},
               {ic:"",title:"Progress photos",sub:"Visual record of your transformation",screen:"progress"},
               {ic:"",title:"Learn",sub:"Science without the noise — 20 articles",screen:"learn"},
               {ic:"",title:"Supplements",sub:"Personalized protocol for your profile",screen:"supps"},
               {ic:"",title:"À la carte",sub:"Personalized plan for your day",screen:"disenado"},
             ] : [
-              {ic:"",title:"Mis rutinas",sub:"Piel, pelo, lectura, lo que quieras cuidar",screen:"rutinas"},
               {ic:"",title:"Mis Logros",sub:"Badges y hitos desbloqueados",screen:"logros"},
               {ic:"",title:"Fotos de progreso",sub:"Registro visual de tu transformación",screen:"progress"},
               {ic:"",title:"Aprende",sub:"Ciencia sin ruido — 20 artículos",screen:"learn"},
