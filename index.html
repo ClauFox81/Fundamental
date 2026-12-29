@@ -3038,7 +3038,7 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
             <button onClick={()=>setStep(step-1)}
               style={{background:"transparent",border:"none",color:OB.mut,fontSize:13,
                 cursor:"pointer",marginTop:12,textAlign:"center",width:"100%"}}>
-              {isEn?"← Back":"← Atrás"}
+              {lang==="en"?"← Back":"← Atrás"}
             </button>
           )}
         </div>
@@ -22400,6 +22400,7 @@ function SetPasswordScreen({accessToken, recovery, onDone, isEn, setLang}) {
 }
 
 function AuthForm({onAuth}) {
+  const isEn = uiEn();
   const [mode, setMode] = React.useState("login");
   const [email, setEmail] = React.useState("");
   const [pass, setPass] = React.useState("");
@@ -22410,21 +22411,21 @@ function AuthForm({onAuth}) {
   const forgot = async() => {
     setError(""); setInfo("");
     const em = (email||"").trim().toLowerCase();
-    if(!em){ setError("Escribe tu correo arriba y vuelve a tocar \"¿Olvidaste tu contraseña?\"."); return; }
+    if(!em){ setError((isEn?"Type your email above and tap \"Forgot your password?\" again.":"Escribe tu correo arriba y vuelve a tocar \"¿Olvidaste tu contraseña?\".")); return; }
     setLoading(true);
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
         method:"POST", headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},
         body: JSON.stringify({email: em}),
       });
-      if(res.ok || res.status===200) setInfo("Listo. Si ese correo tiene cuenta, te llega un link para crear una contraseña nueva. Revisa también spam o promociones.");
-      else setError("No se pudo enviar el correo. Intenta en unos minutos o escríbele a Clau.");
-    } catch(e){ setError("Error de conexión — intenta de nuevo."); }
+      if(res.ok || res.status===200) setInfo((isEn?"Done. If that email has an account, you'll get a link to create a new password. Check spam or promotions too.":"Listo. Si ese correo tiene cuenta, te llega un link para crear una contraseña nueva. Revisa también spam o promociones."));
+      else setError((isEn?"Couldn't send the email. Try again in a few minutes or message Clau.":"No se pudo enviar el correo. Intenta en unos minutos o escríbele a Clau."));
+    } catch(e){ setError((isEn?"Connection error. Try again.":"Error de conexión — intenta de nuevo.")); }
     setLoading(false);
   };
 
   const handle = async() => {
-    if(!email||!pass){setError("Completa todos los campos");return;}
+    if(!email||!pass){setError((isEn?"Fill in both fields":"Completa todos los campos"));return;}
     setLoading(true); setError("");
     try {
       const em = (email||"").trim().toLowerCase();
@@ -22433,17 +22434,17 @@ function AuthForm({onAuth}) {
       if(errMsg || res.error_code){
         const code = res.error_code || "";
         setError(
-          code==="invalid_credentials" ? "Correo o contraseña incorrectos." :
-          code==="email_not_confirmed" ? "Tu correo aún no está confirmado. Escríbele a Clau." :
-          errMsg || "Error de autenticación"
+          code==="invalid_credentials" ? (isEn?"Wrong email or password.":"Correo o contraseña incorrectos.") :
+          code==="email_not_confirmed" ? (isEn?"Your email isn't confirmed yet. Message Clau.":"Tu correo aún no está confirmado. Escríbele a Clau.") :
+          errMsg || (isEn?"Sign-in error":"Error de autenticación")
         );
         return;
       }
       const token = res.access_token;
       const userId = res.user?.id;
-      if(!token||!userId){setError("No se pudo iniciar sesión. Verifica tus datos.");return;}
+      if(!token||!userId){setError((isEn?"Couldn't sign in. Check your details.":"No se pudo iniciar sesión. Verifica tus datos."));return;}
       onAuth(token, userId, email, res.refresh_token||"");
-    } catch(e){setError("Error de conexión");}
+    } catch(e){setError((isEn?"Connection error":"Error de conexión"));}
     finally{setLoading(false);}
   };
 
@@ -22457,7 +22458,7 @@ function AuthForm({onAuth}) {
               background:mode===m?"#3A2820":"none",
               color:mode===m?"rgba(212,168,83,0.9)":"#8A9E95",
               fontSize:12,cursor:"pointer"}}>
-            {m==="login"?"Iniciar sesión":"¿No tienes cuenta?"}
+            {m==="login"?(isEn?"Sign in":"Iniciar sesión"):(isEn?"No account yet?":"¿No tienes cuenta?")}
           </button>
         ))}
       </div>
@@ -22465,11 +22466,10 @@ function AuthForm({onAuth}) {
         <div style={{padding:"6px 4px 2px"}}>
           <div style={{fontFamily:"'Fraunces',serif",fontSize:17,color:"#3A2820",
             marginBottom:8,lineHeight:1.5}}>
-            Fundamental es por invitación.
+            {isEn?"Fundamental is by invitation.":"Fundamental es por invitación."}
           </div>
           <div style={{fontSize:12.5,color:"#8A8A8E",lineHeight:1.7,marginBottom:4}}>
-            Por ahora, cada cuenta se crea personalmente. Si quieres entrar,
-            escríbeme y te abro la puerta.
+            {isEn?"For now, I create each account personally. If you'd like to join, message me and I'll let you in.":"Por ahora, cada cuenta se crea personalmente. Si quieres entrar, escríbeme y te abro la puerta."}
           </div>
           <div style={{fontSize:12.5,color:"#3A2820",fontWeight:600,marginTop:10}}>
             +57 314 330 6890
@@ -22482,7 +22482,7 @@ function AuthForm({onAuth}) {
         style={{width:"100%",border:"1px solid rgba(0,0,0,0.08)",borderRadius:10,
           padding:"10px 12px",fontSize:13,color:"#3A2820",background:"#F9F7F2",
           boxSizing:"border-box",marginBottom:8}}/>
-      <PasswordInput placeholder="Contraseña"
+      <PasswordInput placeholder={isEn?"Password":"Contraseña"}
         value={pass} onChange={e=>setPass(e.target.value)}
         style={{width:"100%",border:"1px solid rgba(0,0,0,0.08)",borderRadius:10,
           padding:"10px 12px",fontSize:13,color:"#3A2820",background:"#F9F7F2",
@@ -22493,16 +22493,16 @@ function AuthForm({onAuth}) {
         style={{width:"100%",background:"#3A2820",border:"none",
           borderRadius:10,padding:"10px",fontSize:13,fontWeight:500,
           color:"rgba(212,168,83,0.9)",cursor:"pointer",opacity:loading?0.6:1}}>
-        {loading?"..." : "Entrar"}
+        {loading?"..." : (isEn?"Sign in":"Entrar")}
       </button>
       <button onClick={forgot} disabled={loading}
         style={{display:"block",margin:"12px auto 0",background:"none",border:"none",
           fontSize:12,color:"#8A6A5A",textDecoration:"underline",cursor:"pointer"}}>
-        ¿Olvidaste tu contraseña?
+        {isEn?"Forgot your password?":"¿Olvidaste tu contraseña?"}
       </button>
       <div style={{marginTop:16,paddingTop:14,borderTop:"1px solid rgba(0,0,0,0.06)",
         fontSize:11.5,color:"#6E6D73",lineHeight:1.6}}>
-        <b style={{color:"#3A2820"}}>¿Primera vez?</b> Antes de entrar, activa tu cuenta desde el correo de invitación que te llegó (revisa spam o promociones). Ahí creas tu contraseña.
+        {isEn?<><b style={{color:"#3A2820"}}>First time?</b> Before signing in, activate your account from the invitation email you received (check spam or promotions). That's where you create your password.</>:<><b style={{color:"#3A2820"}}>¿Primera vez?</b> Antes de entrar, activa tu cuenta desde el correo de invitación que te llegó (revisa spam o promociones). Ahí creas tu contraseña.</>}
       </div>
       </React.Fragment>
       )}
@@ -23661,6 +23661,7 @@ function App() {
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",
       background:"#F9F7F2",fontFamily:"'DM Sans',sans-serif",padding:"24px"}}>
       <div style={{width:"100%",maxWidth:400}}>
+        <div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:22}}>{["es","en"].map(l=><button key={l} aria-pressed={isEn===(l==="en")} onClick={()=>setAppLangPersist(l)} style={{border:"1px solid rgba(0,0,0,0.1)",borderRadius:16,padding:"7px 14px",fontSize:13,fontWeight:600,cursor:"pointer",background:isEn===(l==="en")?"#3A2820":"transparent",color:isEn===(l==="en")?"#fff":"#6E6D73"}}>{l==="es"?"Español":"English"}</button>)}</div>
         <div style={{textAlign:"center",marginBottom:32}}>
           <div style={{fontFamily:"'Fraunces',serif",fontSize:28,color:"#3A2820",marginBottom:8}}>
             Fundamental
