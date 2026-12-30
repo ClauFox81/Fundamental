@@ -6196,6 +6196,8 @@ function LogScreen({meals, setMeals, profile, savedFoods, setSavedFoods, gymDay,
     const protPct = tg.protein ? Math.round(pt.p/tg.protein*100) : 0;
     const carbPct = tg.carbs ? Math.round(pt.c/tg.carbs*100) : 0;
     const fatPct = tg.fat ? Math.round(pt.f/tg.fat*100) : 0;
+    const fibT = tg.fiber||25, fibP = Math.round(pt.fi||0), fibPct = Math.round((pt.fi||0)/fibT*100), kcalLeft = Math.round((tg.calories||0)-pt.k);
+    const fibLow = fibPct < 85;
     const MEAL_LABELS = isEn
       ? {breakfast:"Breakfast",lunch:"Lunch",pre_workout:"Pre-workout",dinner:"Meal",post_workout:"Post-workout",snack:"Snack",supper:"Dinner"}
       : {breakfast:"Desayuno",lunch:"Almuerzo",pre_workout:"Pre-entreno",dinner:"Comida",post_workout:"Post-entreno",snack:"Snack",supper:"Cena"};
@@ -6219,6 +6221,8 @@ MACRO PLAN vs TARGETS — flag only if outside the 85-115% range:
 - Protein: ${Math.round(pt.p)}g / ${tg.protein}g · ${protPct}%
 - Carbs:   ${Math.round(pt.c)}g / ${tg.carbs}g · ${carbPct}%
 - Fat:     ${Math.round(pt.f)}g / ${tg.fat}g · ${fatPct}%
+- Fiber:   ${fibP}g / ${fibT}g · ${fibPct}% (minimum: only flag it if below 85%, never if above)
+- Calories left: ${kcalLeft} kcal
 
 PLANNED DISTRIBUTION:
 ${mealBreakdown}
@@ -6227,8 +6231,9 @@ EVIDENCE RULES (follow strictly):
 - Total daily calories and protein matter most. Meal timing matters little: NEVER mention an "anabolic window" or ask for carbs within 30 minutes after training.
 - Carbs before training can help performance, but only suggest moving carbs if the workout is within about 2 hours and the meal before it has almost none.
 - Post-workout carbs only matter if she trains again within about 8 hours. Otherwise her next normal meal is enough. Never suggest dextrose or supplements.
-- If calories and every macro are within 85-115%, set "aprobado" to true and return an empty "ajustes" list. Do not suggest changes of a few grams (a spoon of oil, 2-5 g of fat or carbs).
-- At most 2 adjustments, and only for real gaps (a macro outside 85-115%, or protein very unevenly spread).
+- Fiber: if it is below 85%, one adjustment must raise it with real food (vegetables, beans or lentils, fruit with skin, chia), with grams, and it must fit in the calories left. If fewer than 40 kcal are left, suggest a swap instead of adding. Never suggest fiber supplements.
+- If calories and every macro are within 85-115% and fiber is at 85% or more, set "aprobado" to true and return an empty "ajustes" list. Do not suggest changes of a few grams (a spoon of oil, 2-5 g of fat or carbs).
+- At most 2 adjustments, and only for real gaps (a macro outside 85-115%, fiber below 85%, or protein very unevenly spread).
 
 Respond in PROACTIVE mode — what to adjust BEFORE it happens. No markdown, only JSON:
 {"resumen":"2 sentences: assess the plan with numbers and how it's aligned with the planned workout","ajustes":[{"titulo":"concrete adjustment","detalle":"why and exactly what to change","cuando":"which meal or time of day"}],"aprobado":true/false,"prioridad":"the most important change if anything needs to change"}` : `Eres el coach de Fundamental. Revisa este plan ANTES de que empiece el día y sugiere ajustes.
@@ -6241,6 +6246,8 @@ PLAN DE MACROS vs OBJETIVOS — alerta solo si fuera del rango 85-115%:
 - Proteína: ${Math.round(pt.p)}g / ${tg.protein}g · ${protPct}%
 - Carbos:   ${Math.round(pt.c)}g / ${tg.carbs}g · ${carbPct}%
 - Grasas:   ${Math.round(pt.f)}g / ${tg.fat}g · ${fatPct}%
+- Fibra:    ${fibP}g / ${fibT}g · ${fibPct}% (es un mínimo: alerta solo si está por debajo de 85%, nunca si está por encima)
+- Calorías libres: ${kcalLeft} kcal
 
 DISTRIBUCIÓN PLANEADA:
 ${mealBreakdown}
@@ -6249,8 +6256,9 @@ REGLAS DE EVIDENCIA (síguelas estrictamente):
 - Lo que más importa son las calorías y la proteína totales del día. El horario de las comidas importa poco: NUNCA menciones una "ventana anabólica" ni pidas carbohidratos en los 30 minutos después de entrenar.
 - Los carbohidratos antes de entrenar pueden ayudar al rendimiento, pero solo sugiere moverlos si el entreno es en unas 2 horas y la comida previa casi no tiene.
 - Los carbohidratos post-entreno solo importan si vuelve a entrenar en unas 8 horas. Si no, su siguiente comida normal es suficiente. Nunca sugieras dextrosa ni suplementos.
-- Si las calorías y todos los macros están entre 85-115%, pon "aprobado" en true y deja "ajustes" vacío. No sugieras cambios de pocos gramos (una cucharada de aceite, 2-5 g de grasa o carbos).
-- Máximo 2 ajustes, solo para vacíos reales (un macro fuera de 85-115%, o proteína muy desigual entre comidas).
+- Fibra: si está por debajo de 85%, un ajuste debe subirla con comida real (verduras, fríjoles o lentejas, fruta con cáscara, chía), con gramos, y tiene que caber en las calorías libres. Si quedan menos de 40 kcal, sugiere un cambio en vez de agregar. Nunca sugieras suplementos de fibra.
+- Si las calorías y todos los macros están entre 85-115% y la fibra está en 85% o más, pon "aprobado" en true y deja "ajustes" vacío. No sugieras cambios de pocos gramos (una cucharada de aceite, 2-5 g de grasa o carbos).
+- Máximo 2 ajustes, solo para vacíos reales (un macro fuera de 85-115%, fibra por debajo de 85%, o proteína muy desigual entre comidas).
 
 Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, solo JSON:
 {"resumen":"2 frases: evalúa el plan con números y cómo está alineado con el entreno planeado","ajustes":[{"titulo":"ajuste concreto","detalle":"por qué y qué cambiar exactamente","cuando":"en qué comida o momento del día"}],"aprobado":true/false,"prioridad":"el cambio más importante si hay algo que cambiar"}`;
@@ -6268,11 +6276,21 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
       const text = (data.content||[]).map(b=>b.text||"").join("");
       const s=text.indexOf("{");const e=text.lastIndexOf("}");
       const parsed = JSON.parse(s!==-1&&e>s?text.slice(s,e+1):text);
+      // La aprobación no depende solo de la IA: con la fibra baja no se aprueba, y siempre se dice cómo subirla
+      if(fibLow){
+        parsed.aprobado = false;
+        const L = Array.isArray(parsed.ajustes)?parsed.ajustes:[];
+        if(!L.some(a=>/fib(ra|er|re)/i.test(`${a?.titulo||""} ${a?.detalle||""}`))) L.unshift(isEn
+          ? {titulo:`Raise your fiber: ${fibP} of ${fibT} g`, detalle:kcalLeft>=40?"Add 150 g of cooked broccoli (about 5 g of fiber, 50 kcal) or 50 g of beans or lentils (about 4 g, 60 kcal).":"Swap part of your rice, bread or arepa for beans, lentils or vegetables.", cuando:"Lunch or dinner"}
+          : {titulo:`Sube la fibra: ${fibP} de ${fibT} g`, detalle:kcalLeft>=40?"Agrega 150 g de brócoli cocido (unos 5 g de fibra, 50 kcal) o 50 g de fríjoles o lentejas (unos 4 g, 60 kcal).":"Cambia parte del arroz, el pan o la arepa por fríjoles, lentejas o verduras.", cuando:"Almuerzo o cena"});
+        parsed.ajustes = L;
+        if(/no changes|sin cambios|no necesita|as written/i.test(parsed.prioridad||"")) parsed.prioridad = "";
+      }
       setPlanAiResult(parsed);
       await save("plan_ai:"+localDateStr(),{result:parsed,generatedAt:new Date().toISOString()});
     } catch(err){ 
       console.error("Plan AI error:", err);
-      setPlanAiResult({error:"Error analizando plan. Intenta de nuevo."}); 
+      setPlanAiResult({error:isEn?"Couldn't review the plan. Try again.":"Error analizando plan. Intenta de nuevo."}); 
     } finally {
       setPlanAiLoading(false);
     }
