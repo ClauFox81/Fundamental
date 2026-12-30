@@ -426,7 +426,8 @@ function MasIcon({id, size=22, color="#C68B77"}) {
   const p = {width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:color,strokeWidth:1.6,strokeLinecap:"round",strokeLinejoin:"round"};
   if(id==="rutinas") return <RtIcon id="lista" size={size} color={color}/>;
   if(id==="logros") return (<svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>);
-  if(id==="progress") return (<svg {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>);
+  if(id==="profile") return (<svg {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>);
+  if(id==="progress") return (<svg {...p}><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>);
   if(id==="learn") return (<svg {...p}><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>);
   if(id==="supps") return (<svg {...p}><rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>);
   if(id==="disenado") return (<svg {...p}><circle cx="12" cy="12" r="6"/><path d="M3 4v6a2 2 0 0 0 2 2M3 4v16M21 4c-1.5 0-2.5 2-2.5 5s1 4 2.5 4V4zm0 9v7"/></svg>);
@@ -2812,9 +2813,10 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       body: null,
       map: [
         ["Inicio", "Tu resumen del día — calorías, entreno, ritual pendiente"],
-        ["Registro", "Comidas, plan de macros, combos guardados"],
-        ["Gym", "Tus rutinas, historial, guía de ejercicios"],
-        ["Bitácora", "Cómo estuvo tu día, mañana y noche"],
+        ["Comida", "Lo que comes hoy, tu plan, A la carta y tus combos"],
+        ["Gym", "Tus bloques, historial, guía de ejercicios"],
+        ["Rutinas", "Lo que te toca hoy y tu mínimo diario"],
+        ["Bitácora", "Cómo estuvo tu día, y tu diario"],
         ["Visión", "Tu visión, tu Premise y tus proyectos — quién eres y hacia dónde vas"],
       ],
       cta: "Siguiente →"
@@ -2856,9 +2858,10 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       body: null,
       map: [
         ["Home", "Your day at a glance — calories, training, pending ritual"],
-        ["Log", "Meals, macro plan, saved combos"],
-        ["Gym", "Your routines, history, exercise guide"],
-        ["Journal", "How your day went, morning and night"],
+        ["Food", "What you eat today, your plan, À la carte and your combos"],
+        ["Gym", "Your blocks, history, exercise guide"],
+        ["Routines", "What's due today and your daily minimum"],
+        ["Journal", "How your day went, and your diary"],
         ["Vision", "Your vision, your Premise and your projects — who you are and where you're going"],
       ],
       cta: "Next →"
@@ -3931,7 +3934,7 @@ function ModoPlatoInline({profile, onAdd, onClose}) {
 // ─── PROGRESS PHOTOS ─────────────────────────────────────────────────────────
 const PHOTOS_KEY = "progress_photos";
 
-function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
+function ProgressScreen({profile, onSave, authUser, syncToSupabase, initialTab="peso", logros}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const [photos, setPhotos]     = useState([]);
@@ -3941,7 +3944,7 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
   const [pickMode, setPickMode] = useState(null);
   const [compareA, setCompareA] = useState(null);
   const [compareB, setCompareB] = useState(null);
-  const [progTab, setProgTab] = useState("fotos");
+  const [progTab, setProgTab] = useState(initialTab);
 
   // ── Peso / tendencia ──
   const [weightLog, setWeightLog] = useState([]);
@@ -4095,7 +4098,7 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
         <div>
           <div className="serif" style={{fontSize:22,fontWeight:500,color:G.crm}}>{isEn?"Progress":"Progreso"}</div>
           <div style={{fontSize:12,color:G.sft}}>
-            {isEn
+            {progTab!=="fotos" ? (isEn?"How your body is changing":"Cómo va cambiando tu cuerpo") : isEn
               ? `${photos.length} photo${photos.length!==1?"s":""} logged`
               : `${photos.length} foto${photos.length!==1?"s":""} registrada${photos.length!==1?"s":""}`}
           </div>
@@ -4122,7 +4125,7 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
 
       {/* Tab switcher */}
       <div style={{display:"flex",gap:6,marginBottom:16,background:G.sur,borderRadius:12,padding:4}}>
-        {(isEn ? [["fotos","Photos"],["peso","Weight"],["medidas","Measurements"]] : [["fotos","Fotos"],["peso","Peso"],["medidas","Medidas"]]).map(([v,l])=>(
+        {(isEn ? [["peso","Weight"],["medidas","Measures"],["fotos","Photos"],["logros","Badges"]] : [["peso","Peso"],["medidas","Medidas"],["fotos","Fotos"],["logros","Logros"]]).map(([v,l])=>(
           <button key={v} onClick={()=>setProgTab(v)}
             style={{flex:1,padding:"8px 0",borderRadius:9,border:"none",fontSize:12.5,fontWeight:500,
               cursor:"pointer",background:progTab===v?G.terra:"transparent",
@@ -4131,6 +4134,8 @@ function ProgressScreen({profile, onSave, authUser, syncToSupabase}) {
           </button>
         ))}
       </div>
+
+      {progTab==="logros" && logros}
 
       {progTab==="fotos" && (<>
       {/* Pick mode banner */}
@@ -6084,7 +6089,20 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
 
 // ─── LOG ─────────────────────────────────────────────────────────
 
-function LogScreen({meals, setMeals, profile, savedFoods, setSavedFoods, gymDay, onNavigateBit, initialSearch="", workoutLog, sleepLog, anthropicKey}) {
+// Dos vistas dentro de una misma pestaña (Plan / A la carta, Hoy / Semana)
+function SegViews({opts, value, onPick}) {
+  return (
+    <div style={{display:"flex",gap:4,background:G.sur,borderRadius:12,padding:4,marginBottom:16}}>
+      {opts.map(([v,l])=>(
+        <button key={v} onClick={()=>onPick(v)} aria-pressed={value===v}
+          style={{flex:1,padding:"10px 0",borderRadius:9,border:"none",fontSize:14,fontWeight:value===v?600:500,cursor:"pointer",
+            background:value===v?"#FFFFFF":"transparent",color:value===v?G.crm:G.sft,boxShadow:value===v?"0 1px 4px rgba(60,40,20,.12)":"none"}}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+function LogScreen({initialView="log", onShowToast, meals, setMeals, profile, savedFoods, setSavedFoods, gymDay, onNavigateBit, initialSearch="", workoutLog, sleepLog, anthropicKey}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const isGymDay = (gymDay && gymDay !== "D" && gymDay !== "DA") || 
@@ -6092,7 +6110,7 @@ function LogScreen({meals, setMeals, profile, savedFoods, setSavedFoods, gymDay,
       const today = localDateStr();
       return d === today && (workoutLog[d]?.ejercicios||[]).length > 0;
     }));
-    const [view, setView] = useState("log");
+    const [view, setView] = useState(initialView);
   const [showPlato, setShowPlato] = useState(false);
   const [addMeal, setAddMeal] = useState(initialSearch?"breakfast":null);
   const [initialSearchQ] = useState(initialSearch||"");
@@ -6182,7 +6200,7 @@ function LogScreen({meals, setMeals, profile, savedFoods, setSavedFoods, gymDay,
   };
 
   const analyzePlan = async() => {
-    if(!anthropicKey){setPlanAiResult({error:isEn?"No AI key. Set it up in ≡ → More.":"Sin clave IA. Configúrala en ≡ → Más."});return;}
+    if(!anthropicKey){setPlanAiResult({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."});return;}
     setPlanAiLoading(true);
     const planDayType = GYM[planGymDay]?.dt || "rest";
     const avgSleep = calcAvgSleep(sleepLog||{});
@@ -6399,14 +6417,20 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
       {/* Tabs */}
       <div className="stab" style={{margin:"16px -20px 0",paddingLeft:20}}>
         {(isEn
-          ? [["log","Log"],["plan","Plan"],["insights","Insights"],["combos","Combos"],["week","Week"]]
-          : [["log","Registro"],["plan","Plan"],["insights","Análisis"],["combos","Combos"],["week","Semana"]]
+          ? [["log","Today"],["plan","Plan"],["combos","Combos"],["insights","Insights"]]
+          : [["log","Hoy"],["plan","Plan"],["combos","Combos"],["insights","Análisis"]]
         ).map(([v,l])=>(
-          <button key={v} className={view===v?"on":""} onClick={()=>setView(v)}>{l}</button>
+          <button key={v} className={view===v||(v==="plan"&&view==="carta")||(v==="insights"&&view==="week")?"on":""} onClick={()=>setView(v)}>{l}</button>
         ))}
       </div>
 
       <div style={{paddingTop:16}}>
+        {(view==="plan"||view==="carta")&&<SegViews value={view} onPick={setView}
+          opts={isEn?[["plan","My plan"],["carta","À la carte"]]:[["plan","Mi plan"],["carta","A la carta"]]}/>}
+        {(view==="insights"||view==="week")&&<SegViews value={view} onPick={setView}
+          opts={isEn?[["insights","Today"],["week","Week"]]:[["insights","Hoy"],["week","Semana"]]}/>}
+        {view==="carta"&&<DisenadoScreen profile={profile} gymDay={gymDay} workoutLog={workoutLog} meals={meals} setMeals={setMeals} onShowToast={onShowToast}/>}
+
         {/* PLAN VIEW */}
         {view==="plan"&&(
           <div className="fi">
@@ -7533,8 +7557,8 @@ function GymScreen({profile, gymDay, setGymDay, exPrefs={}, setExPrefs, workoutL
 
       <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
         {(isEn
-          ? [["rutinas","Routines"],["miEntreno","My Workout"],["historial","History"],["ejercicios","Exercises"]]
-          : [["rutinas","Rutinas"],["miEntreno","Mi Entreno"],["historial","Historial"],["ejercicios","Ejercicios"]]
+          ? [["rutinas","Blocks"],["miEntreno","My Workout"],["historial","History"],["ejercicios","Exercises"]]
+          : [["rutinas","Bloques"],["miEntreno","Mi Entreno"],["historial","Historial"],["ejercicios","Ejercicios"]]
         ).map(([v,l])=>(
           <button key={v} className={view===v?"on":""} onClick={()=>setView(v)}>{l}</button>
         ))}
@@ -8415,7 +8439,7 @@ function ProyectoSintesisCard({proj, projRegs, projColor, anthropicKey}) {
   },[]);
 
   const generate = async() => {
-    if(!anthropicKey){setSintesis({error:isEn?"No AI key. Set it up in ≡ → More.":"Sin clave IA. Configúrala en ≡ → Más."});return;}
+    if(!anthropicKey){setSintesis({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."});return;}
     setLoading(true);
     const today = new Date(); const weekAgo = new Date(today); weekAgo.setDate(today.getDate()-7);
     const recentRegs = projRegs.filter(r=> new Date(r.fecha) >= weekAgo);
@@ -10276,7 +10300,7 @@ function PatternStudyCard({records, sleepLog, profile, workoutLog, gymDay, anthr
   };
 
   const generate = async () => {
-    if(!anthropicKey){ setError(isEn?"Set up your AI key in ≡ → More to generate the study.":"Configura tu clave IA en ≡ → Más para generar el estudio."); return; }
+    if(!anthropicKey){ setError(isEn?"Set up your AI key in your Profile to generate the study.":"Configura tu clave IA en tu Perfil para generar el estudio."); return; }
     setLoading(true); setError(null); setConfirmRegen(false);
     try {
       const days = await gatherData();
@@ -10538,7 +10562,138 @@ function OutOfRoutineMarker({records, setRecords}) {
   );
 }
 
-function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
+// ─── DIARIO: intenciones, evidencias y reflexiones ───
+function DiarioEntradas({isEn}) {
+  const [diaryEntries, setDiaryEntries] = useState([]);
+  const [diaryFilter, setDiaryFilter] = useState("todas");
+  useEffect(()=>{ loadJSON("diary_entries").then(d=>{ if(d) setDiaryEntries(d); }); },[]);
+  return (
+        <div className="fade-in">
+
+          {/* ── FILTROS ── */}
+          {(()=>{
+            const filter = diaryFilter;
+            const setFilter = setDiaryFilter;
+            const TYPES = isEn ? [
+              {k:"todas",   label:"All"},
+              {k:"manif",   label:"✦ Evidence"},
+              {k:"intencion", label:"Intention"},
+              {k:"coherencia", label:"Coherence"},
+              {k:"lab",     label:"Reflections"},
+            ] : [
+              {k:"todas",   label:"Todas"},
+              {k:"manif",   label:"✦ Evidencias"},
+              {k:"intencion", label:"Intención"},
+              {k:"coherencia", label:"Coherencia"},
+              {k:"lab",     label:"Reflexiones"},
+            ];
+
+            const filtered = filter==="todas"
+              ? (diaryEntries||[])
+              : filter==="lab"
+                ? (diaryEntries||[]).filter(e=>typeof e.labN==="number")
+                : (diaryEntries||[]).filter(e=>e.labN===filter);
+
+            const months= isEn ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+
+            // Stats
+            const total = (diaryEntries||[]).length;
+            const evidencias = (diaryEntries||[]).filter(e=>e.labN==="manif").length;
+            const coherencias = (diaryEntries||[]).filter(e=>e.labN==="coherencia"&&(e.text==="Sí ✦"||e.text==="Yes ✦")).length;
+
+            return (
+              <div>
+                {/* Stats bar */}
+                {total>0&&(
+                  <div style={{background:G.card,border:`1px solid ${G.bor}`,
+                    borderRadius:14,padding:"14px 16px",marginBottom:16,
+                    display:"flex",gap:16,justifyContent:"space-around"}}>
+                    {(isEn ? [
+                      [total,"entries"],
+                      [evidencias,"evidence"],
+                      [coherencias, coherencias===1?"faithful day":"faithful days"],
+                    ] : [
+                      [total,"entradas"],
+                      [evidencias,"evidencias"],
+                      [coherencias, coherencias===1?"día fiel":"días fiel"],
+                    ]).map(([n,l])=>(
+                      <div key={l} style={{textAlign:"center"}}>
+                        <div style={{fontSize:22,fontWeight:600,color:G.terra,lineHeight:1}}>{n}</div>
+                        <div style={{fontSize:11,color:G.sft,textTransform:"uppercase",
+                          letterSpacing:"0.08em",marginTop:4}}>{l}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Filter chips */}
+                <div style={{display:"flex",gap:6,overflowX:"auto",
+                  paddingBottom:8,marginBottom:16,scrollbarWidth:"none"}}>
+                  {TYPES.map(t=>(
+                    <button key={t.k} onClick={()=>setFilter(t.k)}
+                      style={{padding:"6px 14px",borderRadius:20,fontSize:11,
+                        cursor:"pointer",flexShrink:0,whiteSpace:"nowrap",
+                        border:`1.5px solid ${filter===t.k?G.terra:G.bor}`,
+                        background:filter===t.k?"rgba(198,139,119,.08)":"transparent",
+                        color:filter===t.k?G.terra:G.sft,transition:"all .2s"}}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Entries */}
+                {filtered.length===0&&(
+                  <div style={{textAlign:"center",padding:"40px 20px",
+                    color:G.sft,fontSize:13,lineHeight:1.7}}>
+                    {total===0
+                      ? (isEn?"Your evolution history starts here. Complete your first intention or closing ritual.":"Tu historial de evolución empieza aquí. Completa tu primera intención o ritual de cierre.")
+                      : (isEn?"No entries of this type yet.":"No hay entradas de este tipo todavía.")}
+                  </div>
+                )}
+
+                {filtered.map((entry,i)=>{
+                  const d = new Date(String(entry.date).length===10?entry.date+"T12:00:00":entry.date);
+                  const dateLabel = `${d.getDate()} ${months[d.getMonth()]}`;
+                  const typeIcon = entry.labN==="manif"?"✦"
+                    :entry.labN==="intencion"?"◈"
+                    :entry.labN==="coherencia"
+                      ?((entry.text==="Sí ✦"||entry.text==="Yes ✦")?"✓":"")
+                    :"";
+                  const typeColor = entry.labN==="manif"?G.terra
+                    :entry.labN==="coherencia"&&(entry.text==="Sí ✦"||entry.text==="Yes ✦")?G.grn
+                    :"#5D8AA8";
+                  return (
+                    <div key={i} style={{background:G.card,
+                      border:`1px solid ${G.bor}`,
+                      borderRadius:14,padding:"14px 16px",marginBottom:8}}>
+                      <div style={{display:"flex",justifyContent:"space-between",
+                        alignItems:"center",marginBottom:8}}>
+                        <div style={{display:"flex",alignItems:"center",gap:8}}>
+                          <span style={{fontSize:14,color:typeColor}}>{typeIcon}</span>
+                          <div style={{fontSize:11,color:typeColor,fontWeight:600,
+                            letterSpacing:"0.08em",textTransform:"uppercase"}}>
+                            {diaryTr(entry.labTitle, isEn)}
+                          </div>
+                        </div>
+                        <div style={{fontSize:11,color:G.mtx}}>{dateLabel}</div>
+                      </div>
+                      {entry.q&&entry.labN!=="coherencia"&&(
+                        <div style={{fontSize:11,color:G.sft,fontStyle:"italic",
+                          marginBottom:6,lineHeight:1.5}}>{diaryTr(entry.q, isEn)}</div>
+                      )}
+                      <div style={{fontSize:13,color:G.crm,lineHeight:1.6}}>{entry.labN==="coherencia"?diaryTr(entry.text, isEn):entry.text}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+        </div>
+  );
+}
+
+function BitacoraScreen({soloMinimo=false, profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const today = localDateStr();
@@ -10554,7 +10709,7 @@ function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigat
   const [followupLoading, setFollowupLoading] = useState(false);
 
   // ── Constancia · Tu mínimo — micro-compromiso diario ─────────────────
-  const [subTab, setSubTab] = useState("diario");
+  const [subTab, setSubTab] = useState(soloMinimo?"constancia":"dia");
   const [minimos, setMinimos] = useState(null); // null = aún cargando; array de {id,text,createdAt,log,lastReviewedAt}
   const minimoText = minimos===null ? null : (minimos[0]?.text ?? "");
   const [minimoDraft, setMinimoDraft] = useState("");
@@ -10874,7 +11029,7 @@ function BitacoraScreen({profile, meals, gymDay, workoutLog, sleepLog, onNavigat
   // ── AI ANALYSIS ─────────────────────────────────────────────────────
   const analyzeNutrition = async () => {
     if(!anthropicKey) {
-      setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to ≡ → More → AI Key.":"Sin clave IA configurada. Ve a ≡ → Más → Clave IA."});
+      setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to your Profile → AI key.":"Sin clave IA configurada. Ve a tu Perfil → Clave de IA."});
       return;
     }
     setAiLoading(true);
@@ -11078,7 +11233,7 @@ REGLAS:
 Responde SOLO con este JSON válido y completo (máximo 3 insights):
 {"resumen":"2 frases: estado nutricional con números + conexión con estado físico/mental.","insights":[{"titulo":"título con números","mensaje":"2 frases conectando datos","accion":"acción específica con cantidad y momento","color":"#C68B77","tipo":"alerta"}],"prioridad":"ajuste más importante para mañana en una frase"}`;
       if(!anthropicKey) {
-        setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to ≡ → More → AI Key to set it up.":"No hay clave IA configurada. Ve a ≡ → Más → Clave IA para configurarla."});
+        setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to your Profile → AI key to set it up.":"No hay clave IA configurada. Ve a tu Perfil → Clave de IA para configurarla."});
         return;
       }
       const abortCtrl = new AbortController();
@@ -11258,15 +11413,15 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
   const StabBar = () => (
     <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
       {(isEn
-        ? [["diario","Daily"],["constancia","Consistency"]]
-        : [["diario","Diario"],["constancia","Constancia"]]
+        ? [["dia","My day"],["diario","Diary"]]
+        : [["dia","Mi día"],["diario","Diario"]]
       ).map(([v,l])=>(
         <button key={v} className={subTab===v?"on":""} onClick={()=>setSubTab(v)}>{l}</button>
       ))}
     </div>
   );
 
-  if(subTab==="constancia") return (
+  if(subTab==="diario") return (
     <div className="fi">
       {/* ── HEADER ── */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
@@ -11276,19 +11431,25 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
         </div>
       </div>
       <StabBar/>
+      <DiarioEntradas isEn={isEn}/>
+    </div>
+  );
+
+  if(subTab==="constancia") return (
+    <div className="fi">
 
       {/* ── CONSTANCIA · TU MÍNIMO ── */}
       {minimos !== null && (
         <div className="card" style={{marginBottom:12}}>
           <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",textTransform:"uppercase",
-            fontWeight:600,marginBottom:10}}>{isEn?"Consistency · Your minimum":"Constancia · Tu mínimo"}</div>
+            fontWeight:600,marginBottom:10}}>{isEn?"Your minimum":"Tu mínimo"}</div>
 
           {minimos.length === 0 || showAddMinimo ? (
             <div>
               <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:10}}>
                 {isEn?"Define ONE action so small it's almost impossible to fail. It's not your goal — it's the minimum that guarantees you show up today.":"Define UNA acción tan pequeña que sea casi imposible fallarla. No es tu meta — es el mínimo que te garantiza presentarte hoy."}
               </div>
-              <input className="field" placeholder="Ej: Registrar el desayuno"
+              <input className="field" placeholder={isEn?"Ex: Log breakfast":"Ej: Registrar el desayuno"}
                 value={minimoDraft} onChange={e=>setMinimoDraft(e.target.value)}
                 style={{marginBottom:10}}/>
               <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:14}}>
@@ -12847,7 +13008,7 @@ function LabCierreReport({lab, labMeta, labDetail, bitacoraLog, anthropicKey}) {
   },[]);
 
   const generate = async() => {
-    if(!anthropicKey){ setReport({error:isEn?"No AI key. Set it up in ≡ → More.":"Sin clave IA. Configúrala en ≡ → Más."}); return; }
+    if(!anthropicKey){ setReport({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."}); return; }
     setLoading(true);
 
     // Get lab date range
@@ -13940,7 +14101,6 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
   const [diarySaved, setDiarySaved] = useState(false);
   const [manif, setManif] = useState(null); // {vision, declaraciones:[]}
   const [manifSaved, setManifSaved] = useState(false);
-  const [diaryFilter, setDiaryFilter] = useState("todas");
   const [intencion, setIntencion] = useState("");
   const [intencionDraft, setIntencionDraft] = useState("");
   const [intencionSaved, setIntencionSaved] = useState(false);
@@ -14597,134 +14757,8 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
         <button className={healingTab==="ritual"?"on":""} onClick={()=>setHealingTab("ritual")}>{"Premise"}</button>
         <button onClick={()=>onNavigate("proyectos")}>{isEn?"Projects":"Proyectos"}</button>
         {LABS_ON&&<button className={healingTab==="labs"?"on":""} onClick={()=>setHealingTab("labs")}>Labs</button>}
-        <button className={healingTab==="diario"?"on":""} onClick={()=>setHealingTab("diario")}>{isEn?"Journal":"Diario"}</button>
         <button onClick={()=>setShowCalmaBreather(true)}>{isEn?"Calm":"Calma"}</button>
       </div>
-
-      {healingTab==="diario" && (
-        <div className="fade-in">
-
-          {/* ── FILTROS ── */}
-          {(()=>{
-            const filter = diaryFilter;
-            const setFilter = setDiaryFilter;
-            const TYPES = isEn ? [
-              {k:"todas",   label:"All"},
-              {k:"manif",   label:"✦ Evidence"},
-              {k:"intencion", label:"Intention"},
-              {k:"coherencia", label:"Coherence"},
-              {k:"lab",     label:"Reflections"},
-            ] : [
-              {k:"todas",   label:"Todas"},
-              {k:"manif",   label:"✦ Evidencias"},
-              {k:"intencion", label:"Intención"},
-              {k:"coherencia", label:"Coherencia"},
-              {k:"lab",     label:"Reflexiones"},
-            ];
-
-            const filtered = filter==="todas"
-              ? (diaryEntries||[])
-              : filter==="lab"
-                ? (diaryEntries||[]).filter(e=>typeof e.labN==="number")
-                : (diaryEntries||[]).filter(e=>e.labN===filter);
-
-            const months= isEn ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-
-            // Stats
-            const total = (diaryEntries||[]).length;
-            const evidencias = (diaryEntries||[]).filter(e=>e.labN==="manif").length;
-            const coherencias = (diaryEntries||[]).filter(e=>e.labN==="coherencia"&&(e.text==="Sí ✦"||e.text==="Yes ✦")).length;
-
-            return (
-              <div>
-                {/* Stats bar */}
-                {total>0&&(
-                  <div style={{background:G.card,border:`1px solid ${G.bor}`,
-                    borderRadius:14,padding:"14px 16px",marginBottom:16,
-                    display:"flex",gap:16,justifyContent:"space-around"}}>
-                    {(isEn ? [
-                      [total,"entries"],
-                      [evidencias,"evidence"],
-                      [coherencias, coherencias===1?"faithful day":"faithful days"],
-                    ] : [
-                      [total,"entradas"],
-                      [evidencias,"evidencias"],
-                      [coherencias, coherencias===1?"día fiel":"días fiel"],
-                    ]).map(([n,l])=>(
-                      <div key={l} style={{textAlign:"center"}}>
-                        <div style={{fontSize:22,fontWeight:600,color:G.terra,lineHeight:1}}>{n}</div>
-                        <div style={{fontSize:11,color:G.sft,textTransform:"uppercase",
-                          letterSpacing:"0.08em",marginTop:4}}>{l}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Filter chips */}
-                <div style={{display:"flex",gap:6,overflowX:"auto",
-                  paddingBottom:8,marginBottom:16,scrollbarWidth:"none"}}>
-                  {TYPES.map(t=>(
-                    <button key={t.k} onClick={()=>setFilter(t.k)}
-                      style={{padding:"6px 14px",borderRadius:20,fontSize:11,
-                        cursor:"pointer",flexShrink:0,whiteSpace:"nowrap",
-                        border:`1.5px solid ${filter===t.k?G.terra:G.bor}`,
-                        background:filter===t.k?"rgba(198,139,119,.08)":"transparent",
-                        color:filter===t.k?G.terra:G.sft,transition:"all .2s"}}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Entries */}
-                {filtered.length===0&&(
-                  <div style={{textAlign:"center",padding:"40px 20px",
-                    color:G.sft,fontSize:13,lineHeight:1.7}}>
-                    {total===0
-                      ? (isEn?"Your evolution history starts here. Complete your first intention or closing ritual.":"Tu historial de evolución empieza aquí. Completa tu primera intención o ritual de cierre.")
-                      : (isEn?"No entries of this type yet.":"No hay entradas de este tipo todavía.")}
-                  </div>
-                )}
-
-                {filtered.map((entry,i)=>{
-                  const d = new Date(entry.date);
-                  const dateLabel = `${d.getDate()} ${months[d.getMonth()]}`;
-                  const typeIcon = entry.labN==="manif"?"✦"
-                    :entry.labN==="intencion"?"◈"
-                    :entry.labN==="coherencia"
-                      ?((entry.text==="Sí ✦"||entry.text==="Yes ✦")?"✓":"")
-                    :"";
-                  const typeColor = entry.labN==="manif"?G.terra
-                    :entry.labN==="coherencia"&&(entry.text==="Sí ✦"||entry.text==="Yes ✦")?G.grn
-                    :"#5D8AA8";
-                  return (
-                    <div key={i} style={{background:G.card,
-                      border:`1px solid ${G.bor}`,
-                      borderRadius:14,padding:"14px 16px",marginBottom:8}}>
-                      <div style={{display:"flex",justifyContent:"space-between",
-                        alignItems:"center",marginBottom:8}}>
-                        <div style={{display:"flex",alignItems:"center",gap:8}}>
-                          <span style={{fontSize:14,color:typeColor}}>{typeIcon}</span>
-                          <div style={{fontSize:11,color:typeColor,fontWeight:600,
-                            letterSpacing:"0.08em",textTransform:"uppercase"}}>
-                            {diaryTr(entry.labTitle, isEn)}
-                          </div>
-                        </div>
-                        <div style={{fontSize:11,color:G.mtx}}>{dateLabel}</div>
-                      </div>
-                      {entry.q&&entry.labN!=="coherencia"&&(
-                        <div style={{fontSize:11,color:G.sft,fontStyle:"italic",
-                          marginBottom:6,lineHeight:1.5}}>{diaryTr(entry.q, isEn)}</div>
-                      )}
-                      <div style={{fontSize:13,color:G.crm,lineHeight:1.6}}>{entry.labN==="coherencia"?diaryTr(entry.text, isEn):entry.text}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
-        </div>
-      )}
 
       {healingTab==="manifestacion" && (
         <div className="fade-in">
@@ -16339,7 +16373,7 @@ Responde SOLO con JSON válido sin markdown:
     setReordered(false);
     const key = await load("anthropic_key");
     if(!key) {
-      setOrderAnalysis({error:true, msg:isEn?"No AI key. Go to More → AI Key.":"Sin clave IA. Ve a Más → Clave IA."});
+      setOrderAnalysis({error:true, msg:isEn?"No AI key. Go to your Profile → AI key.":"Sin clave de IA. Ve a tu Perfil → Clave de IA."});
       setOrderLoading(false); return;
     }
     const lista = ejercicios.map((e,i)=>`${i+1}. ${e.nombre}`).join("\n");
@@ -22001,7 +22035,7 @@ Responde SOLO la afirmación, sin comillas ni explicación.`;
           <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(212,160,144,0.15)",
             borderRadius:16,padding:"20px",marginBottom:20,textAlign:"center"}}>
             <div style={{fontSize:13,color:"rgba(249,245,240,0.65)",lineHeight:1.7}}>
-              {isEn ? <>You haven't written your Vision yet.<br/>Go to Healing → Vision to create it.</> : <>Todavía no has escrito tu Visión.<br/>Ve a Healing → Visión para crearla.</>}
+              {isEn ? <>You haven't written your Vision yet.<br/>Go to Vision to create it.</> : <>Todavía no has escrito tu Visión.<br/>Ve a Visión para crearla.</>}
             </div>
           </div>
         )}
@@ -22185,7 +22219,7 @@ Responde SOLO la afirmación, sin comillas ni explicación.`;
 }
 
 
-// ─── CAMBIAR CONTRASEÑA (desde Más → Mi cuenta) ─────────────────────────────
+// ─── CAMBIAR CONTRASEÑA (desde Perfil → Mi cuenta) ─────────────────────────────
 function ChangePasswordBox({authUser, isEn, onToken, onDone}) {
   const [open, setOpen] = useState(false);
   const [p1, setP1] = useState("");
@@ -22924,7 +22958,8 @@ function RoutineEditor({initial, isEn, onSave, onCancel, onDelete}) {
     </div>);
 }
 
-function RutinasScreen({store, workoutLog, isEn, showToast}) {
+function RutinasScreen({store, workoutLog, isEn, showToast, minimo}) {
+  const [tab,setTab]=useState("rutinas");
   const [open,setOpen]=useState(null), [edit,setEdit]=useState(null), k=localDateStr();
   const top=()=>window.scrollTo(0,0);
   const cur=open&&store.list.find(r=>r.id===open);
@@ -22932,9 +22967,17 @@ function RutinasScreen({store, workoutLog, isEn, showToast}) {
     onSave={r=>{store.putRoutine(r);setEdit(null);setOpen(r.id);top();showToast(isEn?"Routine saved":"Rutina guardada");}}
     onDelete={()=>{store.putRoutine({...edit,del:true});setEdit(null);setOpen(null);top();showToast(isEn?"Routine deleted":"Rutina eliminada");}}/>;
   if(cur) return <RoutineDay key={cur.id} r={cur} store={store} workoutLog={workoutLog} isEn={isEn} onBack={()=>{setOpen(null);top();}} onEdit={()=>{setEdit(cur);top();}}/>;
+  const head=<React.Fragment>
+      <div className="serif" style={{fontSize:22,fontWeight:500,color:G.crm,marginBottom:4}}>{isEn?"Routines":"Rutinas"}</div>
+      <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
+        {(isEn?[["rutinas","My routines"],["minimo","My minimum"]]:[["rutinas","Mis rutinas"],["minimo","Mi mínimo"]]).map(([v,l])=>
+          <button key={v} className={tab===v?"on":""} onClick={()=>setTab(v)}>{l}</button>)}
+      </div>
+  </React.Fragment>;
+  if(tab==="minimo") return <div className="fi">{head}{minimo}</div>;
   return (
     <div className="fi">
-      <div className="serif" style={{fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"My routines":"Mis rutinas"}</div>
+      {head}
       <div style={{fontSize:15,color:G.sft,marginBottom:18,lineHeight:1.5}}>{store.list.length?(isEn?"Each one shows only what's due today.":"Cada una te muestra solo lo que toca hoy."):(isEn?"Build a routine for whatever you want to look after: skin, reading, writing at night. Start with two or three steps.":"Arma una rutina para lo que quieras cuidar: la piel, leer, escribir en la noche. Empieza con dos o tres pasos.")}</div>
       {store.list.map(r=>{const d=RT.day(r,k,store.rec(r.id),workoutLog,isEn), all=d.total>0&&d.ok>=d.total;
         return <button key={r.id} onClick={()=>{setOpen(r.id);top();}} className="card" style={{width:"100%",textAlign:"left",display:"flex",gap:14,alignItems:"center",cursor:"pointer"}}>
@@ -23779,7 +23822,7 @@ function App() {
 
   const NAV=[
     {id:"home",l:isEn?"Home":"Inicio",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>},
-    {id:"log",l:isEn?"Log":"Registro",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>},
+    {id:"log",l:isEn?"Food":"Comida",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-2.200 1.300-3.500 4-3.500 7.500V13H18"/></svg>},
     {id:"gym",l:"Gym",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>},
     {id:"rutinas",l:isEn?"Routines":"Rutinas",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>},
     {id:"bitacora",l:isEn?"Journal":"Bitácora",svg:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>},
@@ -23832,7 +23875,7 @@ function App() {
 
       {/* Content */}
       <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 90px"}}>
-        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast}/></HistorialErrorBoundary>}
+        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast} minimo={<BitacoraScreen soloMinimo profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/>}/></HistorialErrorBoundary>}
         {screen==="home"&&<HomeScreen routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
   if(!activeLab) return;
   const today = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
@@ -23843,7 +23886,7 @@ function App() {
   setActiveLab(updated);
   await save("active_lab", updated);
 }}/>}
-        {(screen==="log")&&<LogScreen meals={meals} setMeals={setMeals} profile={profile} initialSearch={logSearchQuery} savedFoods={savedFoods} setSavedFoods={setSavedFoods} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigateBit={setScreen} anthropicKey={anthropicKey}/>}
+        {(screen==="log"||screen==="disenado")&&<LogScreen key={screen} initialView={screen==="disenado"?"carta":"log"} onShowToast={showToast} meals={meals} setMeals={setMeals} profile={profile} initialSearch={logSearchQuery} savedFoods={savedFoods} setSavedFoods={setSavedFoods} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigateBit={setScreen} anthropicKey={anthropicKey}/>}
         {screen==="gym"&&<GymScreen profile={profile} gymDay={gymDay} setGymDay={setGymDay} exPrefs={exPrefs} setExPrefs={setExPrefs} workoutLog={workoutLog} setWorkoutLog={setWorkoutLog} onNavigate={navigateTo} cyclePhase={profile?.cycleStart?getCyclePhase(profile.cycleStart, profile.cycleLength||28, 0, profile.periodDelayed):null} authUser={authUser} syncToSupabase={syncToSupabase}/>}
         {screen==="bitacora"&&<HistorialErrorBoundary><BitacoraScreen profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/></HistorialErrorBoundary>}
         {screen==="sleep"&&<SleepScreen profile={profile}/>}
@@ -23876,88 +23919,9 @@ function App() {
           setScreen("home");
         }}/>}
         {screen==="profile"&&<ProfileScreen profile={profile} onSave={saveProfile} sleepLog={sleepLog} authUser={authUser} syncToSupabase={syncToSupabase}/>}
-        {SUPPS_ON&&screen==="supps"&&<SuppsOnlyScreen profile={profile}/>}
-        {screen==="progress"&&<ProgressScreen profile={profile} onSave={saveProfile} authUser={authUser} syncToSupabase={syncToSupabase}/>}
-        {screen==="learn"&&<LearnScreen/>}
-        {screen==="logros"&&<LogrosScreen streak={streak} workoutLog={workoutLog} meals={meals} labCompletions={labCompletions} healingLog={healingLog} profile={profile}/>}
-        {screen==="recetas"&&<RecetasScreen/>}
-        {screen==="disenado"&&<DisenadoScreen profile={profile} gymDay={gymDay} workoutLog={workoutLog} meals={meals} setMeals={setMeals} onShowToast={showToast}/>}
-        {screen==="proyectos"&&(
-          <HistorialErrorBoundary>
-            <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
-              {[["manifestacion",isEn?"Vision":"Visión"],["ritual","Premise"],["proyectos",isEn?"Projects":"Proyectos"],...(LABS_ON?[["labs","Labs"]]:[]),["diario",isEn?"Journal":"Diario"],["calma",isEn?"Calm":"Calma"]].map(([t,l])=>(
-                <button key={t} className={t==="proyectos"?"on":""} onClick={()=>{
-                  if(t==="proyectos") return;
-                  try{ if(t==="calma") localStorage.setItem("fund_open_calma","1"); else localStorage.setItem("fund_vision_tab", t); }catch(e){}
-                  navigateTo("healing");
-                }}>{l}</button>
-              ))}
-            </div>
-            <ProyectosScreen profile={profile} anthropicKey={anthropicKey} authUser={authUser} syncToSupabase={syncToSupabase}/>
-          </HistorialErrorBoundary>
-        )}
-        {screen==="mas"&&(
-          <div className="fi">
-            <div style={{fontFamily:"'Fraunces',serif",fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"More":"Más"}</div>
-            <div style={{fontSize:14,color:G.sft,marginBottom:20}}>{isEn?"Resources and tools":"Recursos y herramientas"}</div>
-            {(isEn ? [
-              {ic:"",title:"My Achievements",sub:"Unlocked badges and milestones",screen:"logros"},
-              {ic:"",title:"Progress photos",sub:"Visual record of your transformation",screen:"progress"},
-              {ic:"",title:"Learn",sub:`Science without the noise — ${LEARN_ARTICLES_EN.length} articles`,screen:"learn"},
-              {ic:"",title:"À la carte",sub:"Personalized plan for your day",screen:"disenado"},
-            ] : [
-              {ic:"",title:"Mis Logros",sub:"Badges y hitos desbloqueados",screen:"logros"},
-              {ic:"",title:"Fotos de progreso",sub:"Registro visual de tu transformación",screen:"progress"},
-              {ic:"",title:"Aprende",sub:`Ciencia sin ruido — ${LEARN_ARTICLES.length} artículos`,screen:"learn"},
-              {ic:"",title:"A la carta",sub:"Plan personalizado para tu día",screen:"disenado"},
-            ]).map(item=>(
-              <button key={item.screen} onClick={()=>setScreen(item.screen)}
-                style={{width:"100%",background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,
-                  padding:"14px 16px",cursor:"pointer",textAlign:"left",display:"flex",gap:14,
-                  alignItems:"center",marginBottom:10}}>
-                <span style={{width:42,height:42,borderRadius:12,background:"#FBF5F1",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
-                  <MasIcon id={item.screen}/>
-                </span>
-                <div>
-                  <div style={{fontSize:15,fontWeight:500,color:G.crm,marginBottom:2}}>{item.title}</div>
-                  <div style={{fontSize:13,color:G.sft}}>{item.sub}</div>
-                </div>
-                <span style={{marginLeft:"auto",color:G.mtx,fontSize:18}}>›</span>
-              </button>
-            ))}
-
-            {/* Respaldo */}
-            <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4,marginBottom:10}}>
-              <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:6}}>{isEn?"My backup":"Mi respaldo"}</div>
-              <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:12}}>
-                {isEn?"Save a file with everything Fundamental keeps on this phone. Keep it in Files, Drive or your email.":"Guarda un archivo con todo lo que Fundamental tiene en este celular. Guárdalo en Archivos, Drive o tu correo."}
-              </div>
-              <button onClick={async()=>{
-                  const r = await exportBackup(isEn);
-                  if(r.ok) showToast(isEn?"Backup ready ✓":"Respaldo listo ✓");
-                  else if(!r.cancelled) showToast(isEn?"Couldn't create the backup":"No se pudo crear el respaldo");
-                }}
-                style={{width:"100%",background:G.terra,border:"none",borderRadius:12,padding:"12px",fontSize:14,fontWeight:600,color:"#fff",cursor:"pointer",marginBottom:8}}>
-                {isEn?"Export my data":"Exportar mis datos"}
-              </button>
-              <label style={{display:"block",textAlign:"center",fontSize:13,color:G.terra,cursor:"pointer",padding:"6px 0"}}>
-                {isEn?"Restore from a backup":"Restaurar desde un respaldo"}
-                <input type="file" accept="application/json,.json" style={{display:"none"}} onChange={async e=>{
-                  const f = e.target.files?.[0]; e.target.value="";
-                  if(!f) return;
-                  if(!confirm(isEn?"This will replace the data on this phone with the backup. Continue?":"Esto reemplaza los datos de este celular con los del respaldo. ¿Continuar?")) return;
-                  try {
-                    const n = await restoreBackup(f);
-                    showToast(isEn?`Restored ✓ (${n} items). Reloading…`:`Restaurado ✓ (${n} elementos). Recargando…`);
-                    if(authUser){ try{ await syncAllToSupabase(authUser); }catch(err){} }
-                    setTimeout(()=>window.location.reload(), 1500);
-                  } catch(err){
-                    showToast(isEn?"That file isn't a Fundamental backup":"Ese archivo no es un respaldo de Fundamental");
-                  }
-                }}/>
-              </label>
-            </div>
-
+        {screen==="profile"&&(
+          <div className="fi" style={{marginTop:28}}>
+            <div className="serif" style={{fontSize:20,fontWeight:500,color:G.crm,marginBottom:12}}>{isEn?"Account and settings":"Cuenta y ajustes"}</div>
             {/* Cuenta Supabase */}
             <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4,marginBottom:10}}>
               <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:8}}>{isEn?"My account":"Mi cuenta"}</div>
@@ -24007,6 +23971,38 @@ function App() {
               )}
             </div>
 
+            {/* Respaldo */}
+            <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4,marginBottom:10}}>
+              <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:6}}>{isEn?"My backup":"Mi respaldo"}</div>
+              <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:12}}>
+                {isEn?"Save a file with everything Fundamental keeps on this phone. Keep it in Files, Drive or your email.":"Guarda un archivo con todo lo que Fundamental tiene en este celular. Guárdalo en Archivos, Drive o tu correo."}
+              </div>
+              <button onClick={async()=>{
+                  const r = await exportBackup(isEn);
+                  if(r.ok) showToast(isEn?"Backup ready ✓":"Respaldo listo ✓");
+                  else if(!r.cancelled) showToast(isEn?"Couldn't create the backup":"No se pudo crear el respaldo");
+                }}
+                style={{width:"100%",background:G.terra,border:"none",borderRadius:12,padding:"12px",fontSize:14,fontWeight:600,color:"#fff",cursor:"pointer",marginBottom:8}}>
+                {isEn?"Export my data":"Exportar mis datos"}
+              </button>
+              <label style={{display:"block",textAlign:"center",fontSize:13,color:G.terra,cursor:"pointer",padding:"6px 0"}}>
+                {isEn?"Restore from a backup":"Restaurar desde un respaldo"}
+                <input type="file" accept="application/json,.json" style={{display:"none"}} onChange={async e=>{
+                  const f = e.target.files?.[0]; e.target.value="";
+                  if(!f) return;
+                  if(!confirm(isEn?"This will replace the data on this phone with the backup. Continue?":"Esto reemplaza los datos de este celular con los del respaldo. ¿Continuar?")) return;
+                  try {
+                    const n = await restoreBackup(f);
+                    showToast(isEn?`Restored ✓ (${n} items). Reloading…`:`Restaurado ✓ (${n} elementos). Recargando…`);
+                    if(authUser){ try{ await syncAllToSupabase(authUser); }catch(err){} }
+                    setTimeout(()=>window.location.reload(), 1500);
+                  } catch(err){
+                    showToast(isEn?"That file isn't a Fundamental backup":"Ese archivo no es un respaldo de Fundamental");
+                  }
+                }}/>
+              </label>
+            </div>
+
             {/* Anthropic API Key */}
             <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4}}>
               <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:8}}>{isEn?"AI key · optional":"Clave de IA · opcional"}</div>
@@ -24029,6 +24025,54 @@ function App() {
                 {isEn?"Save key":"Guardar clave"}
               </button>
             </div>
+          </div>
+        )}
+        {SUPPS_ON&&screen==="supps"&&<SuppsOnlyScreen profile={profile}/>}
+        {(screen==="progress"||screen==="logros")&&<ProgressScreen key={screen} initialTab={screen==="logros"?"logros":"peso"} logros={<LogrosScreen streak={streak} workoutLog={workoutLog} meals={meals} labCompletions={labCompletions} healingLog={healingLog} profile={profile}/>} profile={profile} onSave={saveProfile} authUser={authUser} syncToSupabase={syncToSupabase}/>}
+        {screen==="learn"&&<LearnScreen/>}
+        {screen==="recetas"&&<RecetasScreen/>}
+        {screen==="proyectos"&&(
+          <HistorialErrorBoundary>
+            <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
+              {[["manifestacion",isEn?"Vision":"Visión"],["ritual","Premise"],["proyectos",isEn?"Projects":"Proyectos"],...(LABS_ON?[["labs","Labs"]]:[]),["calma",isEn?"Calm":"Calma"]].map(([t,l])=>(
+                <button key={t} className={t==="proyectos"?"on":""} onClick={()=>{
+                  if(t==="proyectos") return;
+                  try{ if(t==="calma") localStorage.setItem("fund_open_calma","1"); else localStorage.setItem("fund_vision_tab", t); }catch(e){}
+                  navigateTo("healing");
+                }}>{l}</button>
+              ))}
+            </div>
+            <ProyectosScreen profile={profile} anthropicKey={anthropicKey} authUser={authUser} syncToSupabase={syncToSupabase}/>
+          </HistorialErrorBoundary>
+        )}
+        {screen==="mas"&&(
+          <div className="fi">
+            <div style={{fontFamily:"'Fraunces',serif",fontSize:28,fontWeight:400,color:G.crm,marginBottom:4}}>{isEn?"More":"Más"}</div>
+            <div style={{fontSize:14,color:G.sft,marginBottom:20}}>{isEn?"Your progress, what to learn and your account":"Tu progreso, para aprender y tu cuenta"}</div>
+            {(isEn ? [
+              {title:"Progress",sub:"Weight, measures, photos and badges",screen:"progress"},
+              {title:"Learn",sub:`Science without the noise — ${LEARN_ARTICLES_EN.length} articles`,screen:"learn"},
+              {title:"Account and settings",sub:"Password, backup and AI key. They're in your profile.",screen:"profile"},
+            ] : [
+              {title:"Progreso",sub:"Peso, medidas, fotos y logros",screen:"progress"},
+              {title:"Aprende",sub:`Ciencia sin ruido — ${LEARN_ARTICLES.length} artículos`,screen:"learn"},
+              {title:"Cuenta y ajustes",sub:"Contraseña, respaldo y clave de IA. Están en tu perfil.",screen:"profile"},
+            ]).map(item=>(
+              <button key={item.screen} onClick={()=>setScreen(item.screen)}
+                style={{width:"100%",background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,
+                  padding:"14px 16px",cursor:"pointer",textAlign:"left",display:"flex",gap:14,
+                  alignItems:"center",marginBottom:10}}>
+                <span style={{width:42,height:42,borderRadius:12,background:"#FBF5F1",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                  <MasIcon id={item.screen}/>
+                </span>
+                <div>
+                  <div style={{fontSize:15,fontWeight:500,color:G.crm,marginBottom:2}}>{item.title}</div>
+                  <div style={{fontSize:13,color:G.sft}}>{item.sub}</div>
+                </div>
+                <span style={{marginLeft:"auto",color:G.mtx,fontSize:18}}>›</span>
+              </button>
+            ))}
+
           </div>
         )}
       </div>
@@ -24106,7 +24150,7 @@ function App() {
       <div className="bnav" style={{left:0,right:0,maxWidth:480,margin:"0 auto"}}>
         <div style={{background:"rgba(242,226,218,0.5)",borderRadius:50,padding:"4px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:2,width:"100%"}}>
           {NAV.map(n=>{
-            const isOn = screen===n.id || (n.id==="healing" && (screen==="healing_labs"||screen==="proyectos"));
+            const isOn = screen===n.id || (n.id==="healing" && (screen==="healing_labs"||screen==="proyectos")) || (n.id==="log" && screen==="disenado");
             return isOn ? (
               <button key={n.id} onClick={()=>navigateTo(n.id)}
                 style={{display:"flex",alignItems:"center",gap:7,background:G.terra,
