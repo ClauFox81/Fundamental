@@ -2774,9 +2774,6 @@ function Picker({item, mealLabel, onAdd, onClose}) {
 // ─── PROFILE FORM ─────────────────────────────────────────────────
 function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Saltar intro →", skipLabelEn="Skip intro →"}) {
   const [step, setStep] = useState(0);
-  const [keyInput, setKeyInput] = useState(anthropicKey||"");
-  const [keyOpen, setKeyOpen] = useState(false);
-  const [keySaved, setKeySaved] = useState(false);
   const [lang, setLang] = useState(()=>localStorage.getItem("fund_lang") || "es");
   const setLangPersist = (l) => { setLang(l); localStorage.setItem("fund_lang", l); };
 
@@ -2788,15 +2785,9 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
   const STEPS_ES = [
     { hero: true, cta: "Empezar →" },
     {
-      tag: "Una palabra que vas a ver mucho",
-      title: "Premise",
-      body: "Es tu ancla del día — la declaración de quién eres, escrita en presente. No dice lo que quieres lograr ni en qué te estás convirtiendo: dice quién eres ya. Ejemplo: \"Soy alguien que confía en su cuerpo.\" La tuya puede ser una línea o un párrafo entero — lo que importa es que la leas cada mañana y te reconozcas.",
-      cta: "Siguiente →"
-    },
-    {
-      tag: "Otra herramienta",
-      title: "Mis rutinas",
-      body: "Arma una rutina para lo que quieras cuidar: la piel, leer, escribir en la noche. Tú decides los pasos y cada cuánto tocan, y cada día ves solo lo que toca hoy.",
+      tag: "Para qué sirve",
+      title: "Registra lo que comes para tener la vida que quieres.",
+      body: "Lo que comes tiene que ver con cómo duermes, cómo entrenas y con qué ánimo llegas a la noche. Fundamental te ayuda a ver esas conexiones con tus propios datos. Sin juicio y sin dietas.",
       cta: "Siguiente →"
     },
     {
@@ -2812,36 +2803,23 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       title: "El mapa",
       body: null,
       map: [
-        ["Inicio", "Tu resumen del día — calorías, entreno, ritual pendiente"],
+        ["Inicio", "Tu día de un vistazo"],
         ["Comida", "Lo que comes hoy, tu plan, A la carta y tus combos"],
         ["Gym", "Tus bloques, historial, guía de ejercicios"],
         ["Rutinas", "Lo que te toca hoy y tu mínimo diario"],
         ["Bitácora", "Cómo estuvo tu día, y tu diario"],
-        ["Visión", "Tu visión, tu Premise y tus proyectos — quién eres y hacia dónde vas"],
+        ["Visión", "Quién eres y hacia dónde vas"],
       ],
-      cta: "Siguiente →"
-    },
-    {
-      tag: "Lo último antes de entrar",
-      title: "La IA es opcional",
-      body: "Fundamental funciona completa sin IA: registro, gym, rituales, Premise, proyectos y Constancia. No necesitas ninguna clave para empezar. Si más adelante quieres el coach con IA, lo activas cuando quieras.",
-      apiKeyStep: true,
-      cta: "Entrar a Fundamental →"
+      cta: "Crear mi perfil →"
     },
   ];
 
   const STEPS_EN = [
     { hero: true, cta: "Begin →" },
     {
-      tag: "A word you'll see a lot",
-      title: "Premise",
-      body: "It's your anchor for the day — a statement of who you are, written in the present tense. It doesn't say what you want to achieve or what you're becoming: it says who you already are. Example: \"I am someone who trusts her body.\" Yours can be one line or a whole paragraph — what matters is that you read it every morning and recognize yourself in it.",
-      cta: "Next →"
-    },
-    {
-      tag: "Another tool",
-      title: "My routines",
-      body: "Build a routine for whatever you want to look after: skin, reading, writing at night. You choose the steps and how often, and each day shows only what's due.",
+      tag: "What it's for",
+      title: "Log what you eat to have the life you want.",
+      body: "What you eat has to do with how you sleep, how you train and the mood you end the day in. Fundamental helps you see those connections with your own data. No judgement and no diets.",
       cta: "Next →"
     },
     {
@@ -2857,21 +2835,14 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
       title: "The map",
       body: null,
       map: [
-        ["Home", "Your day at a glance — calories, training, pending ritual"],
+        ["Home", "Your day at a glance"],
         ["Food", "What you eat today, your plan, À la carte and your combos"],
         ["Gym", "Your blocks, history, exercise guide"],
         ["Routines", "What's due today and your daily minimum"],
         ["Journal", "How your day went, and your diary"],
-        ["Vision", "Your vision, your Premise and your projects — who you are and where you're going"],
+        ["Vision", "Who you are and where you're going"],
       ],
-      cta: "Next →"
-    },
-    {
-      tag: "One last thing before you go in",
-      title: "AI is optional",
-      body: "Fundamental works fully without AI: logging, gym, rituals, Premise, projects and Consistency. You don't need any key to start. If you want the AI coach later, you can turn it on anytime.",
-      apiKeyStep: true,
-      cta: "Enter Fundamental →"
+      cta: "Create my profile →"
     },
   ];
 
@@ -2975,50 +2946,11 @@ function WelcomeOnboarding({onComplete, anthropicKey, onSaveKey, skipLabel="Salt
                     <div style={{width:5,height:5,borderRadius:3,background:OB.gold,
                       marginTop:8,flexShrink:0,opacity:.85}}/>
                     <div>
-                      <div style={{fontSize:14,fontWeight:600,color:OB.crm}}>{name}</div>
-                      <div style={{fontSize:12,color:OB.sft,lineHeight:1.55}}>{desc}</div>
+                      <div style={{fontSize:16,fontWeight:600,color:OB.crm}}>{name}</div>
+                      <div style={{fontSize:14,color:OB.sft,lineHeight:1.5}}>{desc}</div>
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-            {s.apiKeyStep && !keyOpen && (
-              <button className="obr" onClick={()=>setKeyOpen(true)}
-                style={{animationDelay:".25s",background:"none",border:"none",padding:0,
-                  fontSize:12,color:OB.sft,textDecoration:"underline",cursor:"pointer",
-                  textAlign:"left",marginBottom:8}}>
-                {lang==="en" ? "Already have an Anthropic key? Add it here (optional)" : "¿Ya tienes una clave de Anthropic? Agrégala aquí (opcional)"}
-              </button>
-            )}
-            {s.apiKeyStep && keyOpen && (
-              <div className="obr" style={{background:OB.card,
-                borderRadius:14,padding:"16px",marginBottom:8,border:`1px solid ${OB.bor}`}}>
-                <div style={{fontSize:11,color:OB.sft,marginBottom:10,lineHeight:1.7}}>
-                  {lang==="en" ? (
-                    <>Optional. Paste your key from <span style={{color:OB.gold}}>console.anthropic.com</span> → API Keys:</>
-                  ) : (
-                    <>Opcional. Pega tu clave de <span style={{color:OB.gold}}>console.anthropic.com</span> → API Keys:</>
-                  )}
-                </div>
-                <PasswordInput placeholder="sk-ant-..." value={keyInput}
-                  onChange={e=>{setKeyInput(e.target.value); setKeySaved(false);}}
-                  style={{width:"100%",border:`1px solid ${OB.bor}`,borderRadius:10,
-                    padding:"10px 12px",fontSize:13,color:OB.crm,background:"rgba(0,0,0,0.25)",
-                    boxSizing:"border-box",marginBottom:8,outline:"none"}}/>
-                <button onClick={async()=>{ if(!keyInput.trim()) return; await onSaveKey(keyInput); setKeySaved(true); }}
-                  style={{width:"100%",background:keySaved?"rgba(212,168,83,0.15)":"transparent",
-                    border:`1px solid ${OB.bor}`,
-                    borderRadius:10,padding:"10px",fontSize:13,fontWeight:600,
-                    color:OB.gold,cursor:"pointer"}}>
-                  {keySaved
-                    ? (lang==="en" ? "Key saved ✓" : "Clave guardada ✓")
-                    : (lang==="en" ? "Save key" : "Guardar clave")}
-                </button>
-                <div style={{fontSize:11,color:OB.mut,marginTop:8,lineHeight:1.5}}>
-                  {lang==="en"
-                    ? "You can also add it later in ☰ → AI key."
-                    : "También puedes agregarla después en ☰ → Clave de IA."}
-                </div>
               </div>
             )}
           </>
@@ -3127,6 +3059,7 @@ function ProfileForm({initial, onSave, onCancel}) {
   const [form, setForm] = useState(initial||{name:"",gender:"",age:"",weight:"",height:"",restingHR:"",activity:"",trainingYears:"beginner",muscleLevel:"average",goal:"",menopause:"none",alcohol:"none",conditions:[],neatSteps:"moderate",stressLevel:"moderate"});
   const up = (k,v) => setForm(f=>({...f,[k]:v}));
   const togCond = v => setForm(f=>({...f,conditions:f.conditions?.includes(v)?f.conditions.filter(x=>x!==v):[...(f.conditions||[]),v]}));
+  const [adv,setAdv] = useState(false);
   const hasTD = form.trainingDaysWeek!==undefined&&form.trainingDaysWeek!==null&&form.trainingDaysWeek!=="";
   const missing = [
     [!form.name, isEn?"Name":"Nombre"],
@@ -3185,33 +3118,6 @@ function ProfileForm({initial, onSave, onCancel}) {
       </div>
 
       <div className="card" style={{marginBottom:14}}>
-        <SectionTitle>{isEn?"Your body":"Tu cuerpo"}</SectionTitle>
-        <div className="g2" style={{marginBottom:16}}>
-          <div><label className="lbl">{isEn?"Resting HR (bpm)":"FC reposo (bpm)"}</label><input className="field fsm" type="number" placeholder="57" value={form.restingHR||""} onChange={e=>up("restingHR",e.target.value)}/></div>
-          <div>
-            <label className="lbl">{isEn?"Body fat % (optional)":"% grasa (opcional)"}</label>
-            <input className="field fsm" type="number" placeholder="" value={form.bodyFatPct||""} onChange={e=>up("bodyFatPct",e.target.value)}/>
-            <div style={{fontSize:11,color:G.sft,marginTop:5,lineHeight:1.4}}>
-              {isEn?"Don't know it? Skip it — almost no one has this measured. Your calories and macros are calculated just as well without it.":"¿No lo sabes? Sáltalo — casi nadie tiene este dato medido. Tus calorías y macros se calculan igual de bien sin él."}
-            </div>
-          </div>
-        </div>
-        <Sel label={isEn?"Years of training":"Años de entrenamiento"} k="trainingYears" opts={isEn?[["beginner","Beginner (< 1 year)"],["intermediate","Intermediate (1-3 years)"],["advanced","Advanced (3-6 years)"],["expert","Expert (6+ years)"]]:[["beginner","Principiante (< 1 año)"],["intermediate","Intermedia/o (1-3 años)"],["advanced","Avanzada/o (3-6 años)"],["expert","Experta/o (6+ años)"]]}/>
-        <Sel label={isEn?"Estimated muscle mass":"Masa muscular estimada"} k="muscleLevel" opts={isEn?[["low","Low"],["average","Average"],["high","High"],["very_high","Very high"]]:[["low","Bajo"],["average","Promedio"],["high","Alto"],["very_high","Muy alto"]]}
-          descs={isEn?{
-            low:"Little strength training, or just starting out.",
-            average:"You train regularly, normal build.",
-            high:"You've trained strength consistently for 2+ years, visible muscle mass.",
-            very_high:"Very developed physique — serious strength training sustained for years.",
-          }:{
-            low:"Poco entrenamiento de fuerza, o apenas empezando.",
-            average:"Entrenas de forma regular, contextura normal.",
-            high:"Entrenas fuerza consistente hace 2+ años, se nota masa muscular visible.",
-            very_high:"Físico muy desarrollado — entrenamiento de fuerza serio y sostenido por años.",
-          }}/>
-      </div>
-
-      <div className="card" style={{marginBottom:14}}>
         <SectionTitle>{isEn?"Activity and lifestyle":"Actividad y estilo de vida"}</SectionTitle>
         <Sel label={isEn?"Daily activity (not counting the gym)":"Actividad diaria (sin contar el gym)"} k="dailyActivity" req opts={isEn?[
           ["sedentary_life","Sedentary — office/home, I move little outside the gym"],
@@ -3228,46 +3134,48 @@ function ProfileForm({initial, onSave, onCancel}) {
           [4,"4 days"],[5,"5 days"],[6,"6 days"],[7,"7 days"]]:[
           [0,"0 — no entreno todavía"],[1,"1 día"],[2,"2 días"],[3,"3 días"],
           [4,"4 días"],[5,"5 días"],[6,"6 días"],[7,"7 días"]]}/>
-        <div className="fsec">
-          <label className="lbl">{isEn?"Daily steps (NEAT)":"Pasos diarios (NEAT)"}</label>
-          <select className="sel" value={form.neatSteps||"moderate"} onChange={e=>up("neatSteps",e.target.value)}>
-            {isEn ? (<>
-              <option value="very_low">Under 4,000 — Very sedentary</option>
-              <option value="low">4,000–7,000 — Lightly active</option>
-              <option value="moderate">7,000–10,000 — Moderate</option>
-              <option value="high">10,000–14,000 — Active</option>
-              <option value="very_high">Over 14,000 — Very active</option>
-            </>) : (<>
-              <option value="very_low">Menos de 4,000 — Muy sedentario/a</option>
-              <option value="low">4,000–7,000 — Poco activo/a</option>
-              <option value="moderate">7,000–10,000 — Moderado</option>
-              <option value="high">10,000–14,000 — Activo/a</option>
-              <option value="very_high">Más de 14,000 — Muy activo/a</option>
-            </>)}
-          </select>
-        </div>
-        <div className="fsec" style={{marginBottom:0}}>
-          <label className="lbl">{isEn?"Chronic stress level":"Nivel de estrés crónico"}</label>
-          <select className="sel" value={form.stressLevel||"moderate"} onChange={e=>up("stressLevel",e.target.value)}>
-            {isEn ? (<>
-              <option value="low">Low — Generally calm</option>
-              <option value="moderate">Moderate — Occasionally stressed</option>
-              <option value="high">High — Frequent or sustained stress</option>
-              <option value="chronic">Chronic — Always activated, hard to come down</option>
-            </>) : (<>
-              <option value="low">Bajo — Generalmente en calma</option>
-              <option value="moderate">Moderado — Estresada ocasionalmente</option>
-              <option value="high">Alto — Estrés frecuente o sostenido</option>
-              <option value="chronic">Crónico — Siempre activada, difícil bajar</option>
-            </>)}
-          </select>
-        </div>
+        <Sel label={isEn?"Years of training":"Años de entrenamiento"} k="trainingYears" opts={isEn?[["beginner","Beginner (< 1 year)"],["intermediate","Intermediate (1-3 years)"],["advanced","Advanced (3-6 years)"],["expert","Expert (6+ years)"]]:[["beginner","Principiante (< 1 año)"],["intermediate","Intermedia/o (1-3 años)"],["advanced","Avanzada/o (3-6 años)"],["expert","Experta/o (6+ años)"]]}/>
       </div>
 
       <div className="card" style={{marginBottom:14}}>
         <SectionTitle>{isEn?"Goal and hormonal context":"Objetivo y contexto hormonal"}</SectionTitle>
         <Sel label={isEn?"Main goal":"Objetivo principal"} k="goal" req opts={isEn?[["recomp","Body recomposition"],["fat_loss","Fat loss"],["muscle","Build muscle"],["health","General health"]]:[["recomp","Recomposición corporal"],["fat_loss","Pérdida de grasa"],["muscle","Ganar músculo"],["health","Salud general"]]}/>
 
+        <Sel label={isEn?"Hormonal stage":"Etapa hormonal"} k="menopause" opts={isEn?[["none","Not applicable"],["pre","Premenopause"],["peri","Perimenopause"],["post","Postmenopause"]]:[["none","No aplica"],["pre","Premenopausia"],["peri","Perimenopausia"],["post","Posmenopausia"]]}/>
+        {form.gender==="female" && form.menopause!=="post" &&(
+          <div style={{marginBottom:12}}>
+            <label style={{fontSize:12,color:"#5D8AA8",display:"block",marginBottom:6,fontWeight:500}}>
+              {isEn?"First day of your last cycle":"Primer día de tu último ciclo"}
+            </label>
+            <input type="date" value={form.cycleStart||""}
+              max={(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})()}
+              onChange={e=>{
+                const v = e.target.value;
+                const d = new Date();
+                const today = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+                // No aceptar fechas futuras — corromperían el cálculo de fase y macros
+                if(v && v > today) return;
+                setForm(f=>({...f,cycleStart:v}));
+              }}
+              style={{width:"100%",boxSizing:"border-box",background:"#F9F7F2",
+                border:`1px solid ${form.cycleStart?"#5D8AA8":"rgba(0,0,0,.12)"}`,
+                borderRadius:10,padding:"10px 14px",color:G.txt,fontSize:14,outline:"none",
+                minHeight:44,WebkitAppearance:"none",appearance:"none"}}/>
+            <div style={{fontSize:11,color:G.sft,marginTop:4,lineHeight:1.5}}>
+              {isEn?"Fundamental will calculate your phase automatically every day and adjust your macros.":"Fundamental calculará tu fase automáticamente cada día y ajustará tus macros."}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <button type="button" aria-expanded={adv} onClick={()=>setAdv(!adv)} className="card" style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",cursor:"pointer",marginBottom:14,fontFamily:"inherit"}}>
+        <span><span style={{display:"block",fontSize:16,fontWeight:600,color:G.crm}}>{isEn?"Advanced settings":"Ajustes avanzados"}</span>
+          <span style={{display:"block",fontSize:14,color:G.sft,marginTop:2,lineHeight:1.45}}>{isEn?"Exact calories, real TDEE, resting heart rate, conditions and preferences":"Calorías exactas, TDEE real, pulso en reposo, condiciones y preferencias"}</span></span>
+        <span style={{fontSize:20,color:G.mtx,transform:adv?"rotate(90deg)":"none",transition:"transform .2s"}} aria-hidden="true">›</span>
+      </button>
+      {adv&&<>
+      <div className="card" style={{marginBottom:14}}>
+        <SectionTitle>{isEn?"Your numbers":"Tus números"}</SectionTitle>
         <div className="fsec">
           <label className="lbl">{isEn?"Direct calorie target (optional — overrides everything else)":"Calorías objetivo directas (opcional — manda sobre todo lo demás)"}</label>
           <div style={{fontSize:11,color:G.sft,marginBottom:8,lineHeight:1.4}}>
@@ -3338,32 +3246,70 @@ function ProfileForm({initial, onSave, onCancel}) {
             </button>
           )}
         </div>
+      </div>
 
-        <Sel label={isEn?"Hormonal stage":"Etapa hormonal"} k="menopause" opts={isEn?[["none","Not applicable"],["pre","Premenopause"],["peri","Perimenopause"],["post","Postmenopause"]]:[["none","No aplica"],["pre","Premenopausia"],["peri","Perimenopausia"],["post","Posmenopausia"]]}/>
-        {form.gender==="female" && form.menopause!=="post" &&(
-          <div style={{marginBottom:12}}>
-            <label style={{fontSize:12,color:"#5D8AA8",display:"block",marginBottom:6,fontWeight:500}}>
-              {isEn?"First day of your last cycle":"Primer día de tu último ciclo"}
-            </label>
-            <input type="date" value={form.cycleStart||""}
-              max={(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})()}
-              onChange={e=>{
-                const v = e.target.value;
-                const d = new Date();
-                const today = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-                // No aceptar fechas futuras — corromperían el cálculo de fase y macros
-                if(v && v > today) return;
-                setForm(f=>({...f,cycleStart:v}));
-              }}
-              style={{width:"100%",boxSizing:"border-box",background:"#F9F7F2",
-                border:`1px solid ${form.cycleStart?"#5D8AA8":"rgba(0,0,0,.12)"}`,
-                borderRadius:10,padding:"10px 14px",color:G.txt,fontSize:14,outline:"none",
-                minHeight:44,WebkitAppearance:"none",appearance:"none"}}/>
-            <div style={{fontSize:11,color:G.sft,marginTop:4,lineHeight:1.5}}>
-              {isEn?"Fundamental will calculate your phase automatically every day and adjust your macros.":"Fundamental calculará tu fase automáticamente cada día y ajustará tus macros."}
+      <div className="card" style={{marginBottom:14}}>
+        <SectionTitle>{isEn?"Your body":"Tu cuerpo"}</SectionTitle>
+        <div className="g2" style={{marginBottom:16}}>
+          <div><label className="lbl">{isEn?"Resting HR (bpm)":"FC reposo (bpm)"}</label><input className="field fsm" type="number" placeholder="57" value={form.restingHR||""} onChange={e=>up("restingHR",e.target.value)}/></div>
+          <div>
+            <label className="lbl">{isEn?"Body fat % (optional)":"% grasa (opcional)"}</label>
+            <input className="field fsm" type="number" placeholder="" value={form.bodyFatPct||""} onChange={e=>up("bodyFatPct",e.target.value)}/>
+            <div style={{fontSize:11,color:G.sft,marginTop:5,lineHeight:1.4}}>
+              {isEn?"Don't know it? Skip it — almost no one has this measured. Your calories and macros are calculated just as well without it.":"¿No lo sabes? Sáltalo — casi nadie tiene este dato medido. Tus calorías y macros se calculan igual de bien sin él."}
             </div>
           </div>
-        )}
+        </div>
+        <Sel label={isEn?"Estimated muscle mass":"Masa muscular estimada"} k="muscleLevel" opts={isEn?[["low","Low"],["average","Average"],["high","High"],["very_high","Very high"]]:[["low","Bajo"],["average","Promedio"],["high","Alto"],["very_high","Muy alto"]]}
+          descs={isEn?{
+            low:"Little strength training, or just starting out.",
+            average:"You train regularly, normal build.",
+            high:"You've trained strength consistently for 2+ years, visible muscle mass.",
+            very_high:"Very developed physique — serious strength training sustained for years.",
+          }:{
+            low:"Poco entrenamiento de fuerza, o apenas empezando.",
+            average:"Entrenas de forma regular, contextura normal.",
+            high:"Entrenas fuerza consistente hace 2+ años, se nota masa muscular visible.",
+            very_high:"Físico muy desarrollado — entrenamiento de fuerza serio y sostenido por años.",
+          }}/>
+      </div>
+
+      <div className="card" style={{marginBottom:14}}>
+        <SectionTitle>{isEn?"Lifestyle":"Estilo de vida"}</SectionTitle>
+        <div className="fsec">
+          <label className="lbl">{isEn?"Daily steps (NEAT)":"Pasos diarios (NEAT)"}</label>
+          <select className="sel" value={form.neatSteps||"moderate"} onChange={e=>up("neatSteps",e.target.value)}>
+            {isEn ? (<>
+              <option value="very_low">Under 4,000 — Very sedentary</option>
+              <option value="low">4,000–7,000 — Lightly active</option>
+              <option value="moderate">7,000–10,000 — Moderate</option>
+              <option value="high">10,000–14,000 — Active</option>
+              <option value="very_high">Over 14,000 — Very active</option>
+            </>) : (<>
+              <option value="very_low">Menos de 4,000 — Muy sedentario/a</option>
+              <option value="low">4,000–7,000 — Poco activo/a</option>
+              <option value="moderate">7,000–10,000 — Moderado</option>
+              <option value="high">10,000–14,000 — Activo/a</option>
+              <option value="very_high">Más de 14,000 — Muy activo/a</option>
+            </>)}
+          </select>
+        </div>
+        <div className="fsec">
+          <label className="lbl">{isEn?"Chronic stress level":"Nivel de estrés crónico"}</label>
+          <select className="sel" value={form.stressLevel||"moderate"} onChange={e=>up("stressLevel",e.target.value)}>
+            {isEn ? (<>
+              <option value="low">Low — Generally calm</option>
+              <option value="moderate">Moderate — Occasionally stressed</option>
+              <option value="high">High — Frequent or sustained stress</option>
+              <option value="chronic">Chronic — Always activated, hard to come down</option>
+            </>) : (<>
+              <option value="low">Bajo — Generalmente en calma</option>
+              <option value="moderate">Moderado — Estresada ocasionalmente</option>
+              <option value="high">Alto — Estrés frecuente o sostenido</option>
+              <option value="chronic">Crónico — Siempre activada, difícil bajar</option>
+            </>)}
+          </select>
+        </div>
         <Sel label={isEn?"Alcohol consumption":"Consumo de alcohol"} k="alcohol" opts={isEn?[["none","I don't drink"],["occasional","Occasionally"],["social","Socially"],["frequent","Frequently"]]:[["none","No consumo"],["occasional","Ocasionalmente"],["social","Socialmente"],["frequent","Frecuentemente"]]}/>
       </div>
 
@@ -3405,6 +3351,7 @@ function ProfileForm({initial, onSave, onCancel}) {
           ))}
         </div>
       </div>
+      </>}
 
       <div style={{display:"flex",gap:8,marginBottom:40}}>
         {onCancel&&<button className="bgh" style={{flex:1}} onClick={onCancel}>{isEn?"Cancel":"Cancelar"}</button>}
@@ -3417,6 +3364,146 @@ function ProfileForm({initial, onSave, onCancel}) {
           {isEn?"Still missing: ":"Te falta completar: "}{missing.join(", ")}
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── PERFIL EN 3 PASOS (solo la primera vez) ──────────────────────
+function PwCards({value, onPick, opts, cols=1}) {
+  return (
+    <div style={{display:"grid",gridTemplateColumns:`repeat(${cols},minmax(0,1fr))`,gap:8}}>
+      {opts.map(([v,l,d])=>{ const on=value===v; return (
+        <button key={String(v)} type="button" aria-pressed={on} onClick={()=>onPick(v)}
+          style={{textAlign:cols>1?"center":"left",background:on?"#FBF0EA":"#FFFFFF",border:`1.5px solid ${on?G.terra:"#E4D8C8"}`,borderRadius:14,
+            padding:cols>2?"12px 4px":"13px 16px",cursor:"pointer",fontFamily:"inherit",minHeight:48}}>
+          <span style={{display:"block",fontSize:16,fontWeight:on?600:500,color:G.crm}}>{l}</span>
+          {d&&<span style={{display:"block",fontSize:14,color:G.sft,lineHeight:1.45,marginTop:2}}>{d}</span>}
+        </button>); })}
+    </div>
+  );
+}
+function ProfileWizard({isEn, onSave}) {
+  const t=(es,en)=>isEn?en:es;
+  const [step,setStep]=useState(1);
+  const [f,setF]=useState({name:"",gender:"",age:"",weight:"",height:"",restingHR:"",activity:"",trainingYears:"beginner",muscleLevel:"average",goal:"",menopause:"none",alcohol:"none",conditions:[],neatSteps:"moderate",stressLevel:"moderate"});
+  const up=(k,v)=>setF(p=>({...p,[k]:v}));
+  const num=v=>parseFloat(String(v).replace(",","."));
+  const LIM={age:[14,100],weight:[30,300],height:[120,230]};
+  const bad=k=>f[k]!==""&&!(num(f[k])>=LIM[k][0]&&num(f[k])<=LIM[k][1]);
+  const ok={
+    1:!!f.name.trim()&&!!f.gender&&["age","weight","height"].every(k=>f[k]!==""&&!bad(k)),
+    2:!!f.dailyActivity&&f.trainingDaysWeek!==undefined,
+    3:!!f.goal
+  }[step];
+  const go=n=>{ setStep(n); window.scrollTo(0,0); };
+  const finish=()=>onSave({...f,name:f.name.trim(),age:num(f.age),weight:num(f.weight),height:num(f.height)});
+  const lbl={fontSize:15,fontWeight:600,color:G.crm,display:"block",margin:"22px 0 8px"};
+  const hint={fontSize:14,color:G.sft,lineHeight:1.5,marginTop:8};
+  const T=[null,
+    [t("Empecemos por ti","Let's start with you"),t("Con esto calculamos tus calorías y tu proteína.","We use this to work out your calories and protein.")],
+    [t("Tu día a día","Your everyday life"),t("Pon lo que haces hoy, no lo que te gustaría hacer.","Put what you do today, not what you'd like to do.")],
+    [t("Qué estás buscando","What you're after"),t("Lo puedes cambiar cuando quieras en tu Perfil.","You can change it anytime in your Profile.")]][step];
+  return (
+    <div className="fi" key={step}>
+      <div style={{fontSize:14,color:G.sft,marginBottom:8}}>{t(`Paso ${step} de 3`,`Step ${step} of 3`)}</div>
+      <div style={{display:"flex",gap:6,marginBottom:22}} aria-hidden="true">{[1,2,3].map(i=><span key={i} style={{flex:1,height:4,borderRadius:2,background:i<=step?G.terra:"#E9DDD0"}}/>)}</div>
+      <h1 className="serif" style={{fontSize:30,fontWeight:400,color:G.crm,lineHeight:1.2,margin:"0 0 6px"}}>{T[0]}</h1>
+      <div style={{fontSize:16,color:G.sft,lineHeight:1.5}}>{T[1]}</div>
+
+      {step===1&&<>
+        <label style={lbl} htmlFor="pw-name">{t("¿Cómo te llamas?","What's your name?")}</label>
+        <input id="pw-name" className="field" style={{fontSize:16}} autoComplete="given-name" value={f.name} onChange={e=>up("name",e.target.value)}/>
+        <span style={lbl}>{t("Género","Gender")}</span>
+        <PwCards cols={2} value={f.gender} onPick={v=>up("gender",v)} opts={[["female",t("Femenino","Female")],["male",t("Masculino","Male")]]}/>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:10}}>
+          {[["age",t("Edad","Age"),"30"],["weight",t("Peso, kg","Weight, kg"),"64"],["height",t("Altura, cm","Height, cm"),"165"]].map(([k,l,ph])=>(
+            <div key={k}><label style={lbl} htmlFor={"pw-"+k}>{l}</label>
+              <input id={"pw-"+k} className="field" style={{fontSize:16,borderColor:bad(k)&&f[k].length>1?G.err:undefined}} inputMode="decimal" placeholder={ph} value={f[k]} onChange={e=>up(k,e.target.value.replace(/[^0-9.,]/g,""))}/></div>))}
+        </div>
+        {["age","weight","height"].filter(k=>bad(k)&&f[k].length>1).map(k=><div key={k} style={{...hint,color:G.err}}>{{
+          age:t("Revisa la edad: entre 14 y 100 años.","Check the age: between 14 and 100."),
+          weight:t("Revisa el peso: va en kilos, por ejemplo 64.","Check the weight: it's in kilos, for example 64."),
+          height:t("Revisa la altura: va en centímetros, por ejemplo 165.","Check the height: it's in centimetres, for example 165.")}[k]}</div>)}
+      </>}
+
+      {step===2&&<>
+        <span style={lbl}>{t("Sin contar el gym, ¿cuánto te mueves?","Not counting the gym, how much do you move?")}</span>
+        <PwCards value={f.dailyActivity} onPick={v=>up("dailyActivity",v)} opts={[
+          ["sedentary_life",t("Poco","A little"),t("Oficina o casa, casi siempre sentada/o","Office or home, mostly sitting")],
+          ["light_life",t("Algo","Some"),t("Camino o estoy de pie parte del día","I walk or stand for part of the day")],
+          ["active_life",t("Mucho","A lot"),t("Trabajo físico o de pie casi todo el día","Physical work or on my feet most of the day")]]}/>
+        <div style={hint}>{t("Si dudas entre dos, elige la de menos movimiento.","If you're between two, choose the one with less movement.")}</div>
+        <span style={lbl}>{t("¿Cuántos días entrenas a la semana?","How many days a week do you train?")}</span>
+        <PwCards cols={4} value={f.trainingDaysWeek} onPick={v=>up("trainingDaysWeek",v)} opts={[0,1,2,3,4,5,6,7].map(n=>[n,String(n)])}/>
+        {f.trainingDaysWeek>0&&<>
+          <span style={lbl}>{t("¿Hace cuánto entrenas?","How long have you been training?")}</span>
+          <PwCards cols={2} value={f.trainingYears} onPick={v=>up("trainingYears",v)} opts={[
+            ["beginner",t("Menos de 1 año","Under 1 year")],["intermediate",t("1 a 3 años","1 to 3 years")],["advanced",t("3 a 6 años","3 to 6 years")],["expert",t("Más de 6 años","Over 6 years")]]}/>
+        </>}
+      </>}
+
+      {step===3&&<>
+        <span style={lbl}>{t("Tu objetivo principal","Your main goal")}</span>
+        <PwCards value={f.goal} onPick={v=>up("goal",v)} opts={[
+          ["health",t("Sentirme bien","Feel good"),t("Comer mejor y tener más energía","Eat better and have more energy")],
+          ["recomp",t("Recomposición","Recomposition"),t("Menos grasa y más músculo, poco a poco","Less fat and more muscle, little by little")],
+          ["fat_loss",t("Perder grasa","Lose fat"),t("Con un déficit moderado","With a moderate deficit")],
+          ["muscle",t("Ganar músculo","Build muscle"),t("Comer suficiente para crecer","Eat enough to grow")]]}/>
+        {f.gender==="female"&&<>
+          <span style={lbl}>{t("Tu etapa hormonal (opcional)","Your hormonal stage (optional)")}</span>
+          <PwCards cols={2} value={f.menopause} onPick={v=>{up("menopause",v);if(v==="post")up("cycleStart","");}} opts={[
+            ["none",t("Prefiero no decir","Rather not say")],["pre",t("Con ciclo regular","Regular cycle")],["peri",t("Perimenopausia","Perimenopause")],["post",t("Posmenopausia","Postmenopause")]]}/>
+          {(f.menopause==="pre"||f.menopause==="peri")&&<>
+            <label style={lbl} htmlFor="pw-cycle">{t("Primer día de tu último periodo (opcional)","First day of your last period (optional)")}</label>
+            <input id="pw-cycle" type="date" className="field" style={{fontSize:16,minHeight:48,WebkitAppearance:"none",boxSizing:"border-box"}} max={localDateStr()} value={f.cycleStart||""} onChange={e=>{ if(!e.target.value||e.target.value<=localDateStr()) up("cycleStart",e.target.value); }}/>
+            <div style={hint}>{t("Con esto ajustamos tu día a la fase en la que estás.","We use it to adjust your day to the phase you're in.")}</div>
+          </>}
+        </>}
+      </>}
+
+      <button className="btn" disabled={!ok} onClick={()=>step<3?go(step+1):finish()} style={{width:"100%",fontSize:16,padding:"16px",marginTop:30,borderRadius:14,opacity:ok?1:.45}}>
+        {step<3?t("Siguiente","Next"):t("Crear mi perfil","Create my profile")}</button>
+      {step>1&&<button onClick={()=>go(step-1)} style={{display:"block",width:"100%",background:"none",border:"none",padding:"14px",fontSize:15,color:G.sft,cursor:"pointer"}}>{t("Atrás","Back")}</button>}
+    </div>
+  );
+}
+
+// ─── TUS PRIMEROS PASOS (Inicio) ──────────────────────────────────
+function hasLoggedMeal(meals) {
+  const any=m=>!!m&&typeof m==="object"&&Object.values(m).some(a=>Array.isArray(a)&&a.length>0);
+  if(any(meals)) return true;
+  try { for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith("fund_log:")&&any(JSON.parse(localStorage.getItem(k)))) return true; } } catch(e){}
+  return false;
+}
+function FirstStepsCard({isEn, meals, premise, routines, onNavigate}) {
+  const [off,setOff]=useState(()=>{ try{ return localStorage.getItem("fund_first_steps_off")==="1"; }catch(e){ return false; } });
+  const logged=React.useMemo(()=>off||hasLoggedMeal(meals),[off,meals]);
+  const S=[
+    [logged,isEn?"Log a meal":"Registra una comida",isEn?"Breakfast, a snack, whatever you've had today.":"El desayuno, un snack, lo que hayas comido hoy.","log"],
+    [!!premise?.vision,isEn?"Create your Premise":"Crea tu Premise",isEn?"One sentence that says who you are.":"Una frase que dice quién eres.","healing"],
+    [routines.list.length>0,isEn?"Build a routine":"Arma una rutina",isEn?"Two or three steps are enough.":"Con dos o tres pasos basta.","rutinas"]];
+  const n=S.filter(x=>x[0]).length;
+  if(off||n===3) return null;
+  const next=S.findIndex(x=>!x[0]);
+  return (
+    <div className="card" style={{padding:"18px 16px 8px"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+        <h2 className="serif" style={{fontSize:21,fontWeight:500,color:G.crm,margin:0}}>{isEn?"Your first steps":"Tus primeros pasos"}</h2>
+        <span style={{fontSize:14,color:G.sft}}>{isEn?`${n} of 3`:`${n} de 3`}</span>
+      </div>
+      <div style={{marginTop:8}}>
+        {S.map(([done,l,d,to],i)=>(
+          <button key={to} disabled={done} onClick={()=>onNavigate(to)}
+            style={{width:"100%",display:"flex",alignItems:"center",gap:13,background:"none",border:"none",borderTop:i?"1px solid #F0E7DB":"none",padding:"13px 0",textAlign:"left",cursor:done?"default":"pointer",fontFamily:"inherit"}}>
+            <span style={{width:30,height:30,borderRadius:"50%",flexShrink:0,display:"grid",placeItems:"center",fontSize:15,fontWeight:600,
+              background:done?"#7C9A7E":i===next?G.terra:"transparent",color:done||i===next?"#fff":G.sft,border:done||i===next?"none":"1.5px solid #D9CBBA"}}>{done?"✓":i+1}</span>
+            <span style={{flex:1,minWidth:0}}><span style={{display:"block",fontSize:16,fontWeight:500,color:done?G.sft:G.crm}}>{l}</span>
+              {!done&&<span style={{display:"block",fontSize:14,color:G.sft,lineHeight:1.4}}>{d}</span>}</span>
+            {!done&&<span style={{color:G.mtx,fontSize:20}} aria-hidden="true">›</span>}
+          </button>))}
+      </div>
+      <button onClick={()=>{ try{ localStorage.setItem("fund_first_steps_off","1"); }catch(e){} setOff(true); }}
+        style={{display:"block",margin:"0 auto",background:"none",border:"none",color:G.sft,fontSize:14,padding:"10px 14px",cursor:"pointer"}}>{isEn?"Hide this":"Ocultar"}</button>
     </div>
   );
 }
@@ -5849,6 +5936,8 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
   return (
     <div className="fu">
 
+      <FirstStepsCard isEn={isEn} meals={meals} premise={premise} routines={routines} onNavigate={onNavigate}/>
+
       {!beliefDismissed && (
         <div style={{background:"linear-gradient(135deg,#1A1410,#2A1E14)",borderRadius:20,
           padding:"20px 20px",marginBottom:12,border:"1px solid rgba(212,168,83,0.2)",
@@ -6010,7 +6099,10 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
         {/* Registrar comida — inline CTA contextual */}
         {(()=>{
           let label, color;
-          if(protPct < 40 && hr >= 10) {
+          if(tot.k<=0) {
+            label = isEn ? "Log your first meal of the day" : "Registra tu primera comida del día";
+            color = "#C68B77";
+          } else if(protPct < 40 && hr >= 10) {
             label = isEn ? `Protein at ${protPct}% — prioritize it now` : `Proteína al ${protPct}% — priorízala ahora`;
             color = "#C68B77";
           } else if(rem <= 0) {
@@ -13779,12 +13871,16 @@ function PremiseOnboarding({onComplete, initial}) {
             <div style={{fontSize:11,color:G.acc,letterSpacing:1,textTransform:"uppercase",fontWeight:700,marginBottom:12}}>
               {isEn ? "Your Premise · Step 1 of 4" : "Tu Premise · Paso 1 de 4"}
             </div>
+            {!initial&&<div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"14px 16px",marginBottom:20,fontSize:15,color:G.txt,lineHeight:1.6}}>
+              {isEn ? <>Your <strong>Premise</strong> is a statement of who you are, written in the present tense. For example: <em>"I am someone who trusts their body."</em> You'll read it every morning.</>
+                : <>Tu <strong>Premise</strong> es la declaración de quién eres, escrita en presente. Por ejemplo: <em>"Soy alguien que confía en su cuerpo."</em> La vas a leer cada mañana.</>}
+            </div>}
             <div className="serif" style={{fontSize:26,fontWeight:500,color:G.crm,lineHeight:1.3,marginBottom:12}}>
               {isEn ? "Imagine the version of you that already arrived." : "Imagina la versión de ti que ya llegó."}
             </div>
             <div style={{fontSize:14,color:G.sft,lineHeight:1.8}}>
               {isEn
-                ? "Not who you want to be someday. The version you've already decided you are. What is she like? How does she feel? How does she act?"
+                ? "Not who you want to be someday. The version you've already decided you are. What are they like? How do they feel? How do they act?"
                 : "No quien quieres ser algún día. La versión que ya decidiste que eres. ¿Cómo es? ¿Cómo se siente? ¿Cómo actúa?"}
             </div>
           </div>
@@ -22991,6 +23087,9 @@ function RutinasScreen({store, workoutLog, isEn, showToast, minimo}) {
 }
 // ─── FIN MIS RUTINAS ───
 
+// El día que alguien crea su Premise no se le abre el ritual de mañana: empieza al día siguiente
+function premiseBornToday() { try { return String(localStorage.getItem("fund_premise_born")||"").includes(localDateStr()); } catch(e){ return false; } }
+
 function App() {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
@@ -23349,7 +23448,7 @@ function App() {
         const today = new Date();
         const todayStr = today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
         const morningKey = localStorage.getItem("fund_morning_done:"+todayStr);
-        if(morningKey === "1") setMorningDone(true);
+        if(morningKey === "1" || premiseBornToday()) setMorningDone(true);
         const eveningKey = localStorage.getItem("fund_evening_done:"+todayStr);
         if(eveningKey === "1") setEveningDone(true);
         const nightKey = localStorage.getItem("fund_night_mode:"+todayStr);
@@ -23371,7 +23470,7 @@ function App() {
       // Check if morning ritual already done today
       const todayStr = localDateStr();
       const mDone = localStorage.getItem("fund_morning_done:"+todayStr);
-      if(mDone) setMorningDone(true);
+      if(mDone || premiseBornToday()) setMorningDone(true);
       setMorningChecked(true);
     })();
   },[]);
@@ -23811,11 +23910,17 @@ function App() {
     <div style={{background:G.bg,minHeight:"100vh",color:G.txt,fontFamily:"'DM Sans',sans-serif"}}>
       <style>{css}</style>
       <div style={{maxWidth:480,margin:"0 auto",padding:"32px 20px 60px"}}>
-        <div style={{textAlign:'center',marginBottom:24}}>
-          <div style={{fontFamily:"'Fraunces',serif",fontSize:22,fontWeight:300,color:'#F2EDE4',letterSpacing:1}}>Fundamental</div>
-          <div style={{fontSize:11,color:'#7A9E8A',letterSpacing:.5}}>by Claudia Fox</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:26}}>
+          <div style={{display:"flex",alignItems:"center",gap:11}}>
+            <UmbralMark size={38} bg="#2A1E14" radius={10} outer="#C68B77" inner="#D9A441" spark="#F9F5F0"/>
+            <div style={{fontFamily:"'Fraunces',serif",fontSize:16,fontWeight:500,letterSpacing:"0.14em",textTransform:"uppercase",color:G.crm}}>Fundamental</div>
+          </div>
+          <div style={{display:"flex",border:`1px solid ${G.bor}`,borderRadius:16,overflow:"hidden"}}>
+            {["es","en"].map(l=>(<button key={l} onClick={()=>setAppLangPersist(l)} aria-pressed={appLang===l}
+              style={{background:appLang===l?G.terra:"transparent",border:"none",color:appLang===l?"#fff":G.sft,fontSize:13,fontWeight:700,padding:"7px 11px",cursor:"pointer"}}>{l.toUpperCase()}</button>))}
+          </div>
         </div>
-        <ProfileForm initial={null} onSave={saveProfile}/>
+        <ProfileWizard isEn={appLang==="en"} onSave={saveProfile}/>
       </div>
     </div>
   );
@@ -23901,7 +24006,7 @@ function App() {
   cyclePhase={profile?.cycleStart?getCyclePhase(profile.cycleStart, profile.cycleLength||28, 0, profile.periodDelayed):null}
   initialTab={screen==="healing_labs"?"labs":undefined}
   onNavigate={navigateTo}
-  onPremiseSaved={(p)=>{setPremise(p);save(PREMISE_KEY,p);if(authUser) syncToSupabase(authUser,{premise:JSON.stringify(p)});}}
+  onPremiseSaved={(p)=>{if(!premise){setMorningDone(true);save("premise_born",localDateStr());}setPremise(p);save(PREMISE_KEY,p);if(authUser) syncToSupabase(authUser,{premise:JSON.stringify(p)});}}
   onHealingUpdate={(hl)=>setHealingLog(hl)}
   activeLab={activeLab}
   setActiveLab={async(lab)=>{setActiveLab(lab); await save("active_lab", lab);}}
