@@ -11122,9 +11122,11 @@ function BitacoraScreen({soloMinimo=false, profile, meals, gymDay, workoutLog, s
     const sleepHours = sleepLog?.[today]?.hours || todayRec?.suenoNum || null;
     const sleepQuality = todayRec?.sueno || morningRec?.sueno || "no registrado";
     const avgSleepVal = calcAvgSleep(sleepLog||{});
-    const sleepCtx = sleepHours
-      ? `${sleepHours}h (${sleepQuality}) · promedio 7 días: ${avgSleepVal||"insuficiente"}h`
-      : `calidad: ${sleepQuality} · horas no registradas · promedio 7 días: ${avgSleepVal||"insuficiente"}h`;
+    // Sin horas registradas no se puede hablar de "poco sueño": se dice explícito para que la IA no lo interprete
+    const qEn = {bien:"good",regular:"okay",mal:"bad"}[sleepQuality] || "not logged";
+    const sleepCtx = isEn
+      ? `${sleepHours ? `${sleepHours}h · ` : ""}how she/he rated last night: ${qEn} · ${avgSleepVal ? `7-day average: ${avgSleepVal}h` : "hours are NOT tracked (no data): never say sleep is low, short or insufficient, and give no sleep advice unless last night was rated okay or bad"}`
+      : `${sleepHours ? `${sleepHours}h · ` : ""}cómo calificó anoche: ${sleepQuality} · ${avgSleepVal ? `promedio 7 días: ${avgSleepVal}h` : "las horas NO se registran (sin datos): nunca digas que el sueño es poco o insuficiente, y no des consejos de sueño a menos que anoche haya sido regular o mal"}`;
 
     // New check-in fields
     const energiaNum = todayRec?.energia;
