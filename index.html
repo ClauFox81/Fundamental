@@ -5825,7 +5825,7 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
   const pilarActual = todayPilar
     ? (premise?.areas?.find(a=>a.id===todayPilar) || PREMISE_PILLARS.find(p=>p.id===todayPilar))
     : null;
-  const nightClosed = todayHealing.coherencia !== undefined;
+  const nightClosed = todayHealing.coherencia !== undefined || !!todayHealing.evening;
   const todayWorkout = workoutLog?.[today];
   const [premiseExpanded, setPremiseExpanded] = useState(false);
   const [homeProjects, setHomeProjects] = useState([]);
@@ -10654,134 +10654,71 @@ function OutOfRoutineMarker({records, setRecords}) {
   );
 }
 
-// ─── DIARIO: intenciones, evidencias y reflexiones ───
+// ─── DIARIO: lo que se escribe en los rituales, día por día ───
+// Fuentes: healing_log (rituales de mañana y noche) y diary_entries (evidencias, intenciones y reflexiones)
+function buildDiary(hl, entries) {
+  const D={}, tx=x=>typeof x==="string"?x.trim():"", day=k=>D[k]||(D[k]={am:{grat:[]},pm:{},other:[]});
+  Object.entries(hl&&typeof hl==="object"?hl:{}).forEach(([k,v])=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||typeof v!=="object") return;
+    const e=v.evening&&typeof v.evening==="object"?v.evening:{}, o=day(k);
+    o.am.grat=(Array.isArray(v.gratitud)?v.gratitud:[v.gratitud]).map(tx).filter(Boolean);
+    o.am.q=tx(v.cierreQ)||tx(v.cierreLabel); o.am.a=tx(v.cierre);
+    o.pm.learn=tx(e.aprendizaje)||tx(v.aprendizaje); o.pm.bodyQ=tx(e.conexionQ); o.pm.body=tx(e.conexion);
+    o.pm.evid=tx(e.manifText); const c=+e.coherencia; o.pm.coh=c>=1&&c<=5?c:null;
+  });
+  (Array.isArray(entries)?entries:[]).forEach(e=>{
+    const k=String(e?.date||"").slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!tx(e.text)) return;
+    const o=day(k);
+    if(e.labN==="manif"){ o.pm.evid=tx(e.text); o.pm.evidQ=tx(e.q); } else o.other.push(e);
+  });
+  return Object.keys(D).sort().reverse().map(k=>({k,...D[k]})).filter(o=>o.am.grat.length||o.am.a||o.pm.learn||o.pm.body||o.pm.evid||o.pm.coh||o.other.length);
+}
 function DiarioEntradas({isEn}) {
-  const [diaryEntries, setDiaryEntries] = useState([]);
-  const [diaryFilter, setDiaryFilter] = useState("todas");
-  useEffect(()=>{ loadJSON("diary_entries").then(d=>{ if(d) setDiaryEntries(d); }); },[]);
+  const t=(es,en)=>isEn?en:es;
+  const [days,setDays]=useState(null), [f,setF]=useState("all"), [max,setMax]=useState(20);
+  useEffect(()=>{ Promise.all([loadJSON("healing_log"),loadJSON("diary_entries")]).then(([h,d])=>setDays(buildDiary(h,d))).catch(()=>setDays([])); },[]);
+  if(!days) return <div style={{padding:30,textAlign:"center",color:G.sft,fontSize:15}}>{t("Cargando...","Loading...")}</div>;
+  const has={all:()=>true,grat:o=>o.am.grat.length>0,evid:o=>!!o.pm.evid,learn:o=>!!(o.pm.learn||o.pm.body)};
+  const L=days.filter(has[f]), n=k=>days.filter(has[k]).length, on=k=>f==="all"||f===k, year=new Date().getFullYear();
+  const dl=k=>{ const d=new Date(k+"T12:00:00"), s=d.toLocaleDateString(isEn?"en-US":"es",{weekday:"long",day:"numeric",month:"long",...(d.getFullYear()!==year?{year:"numeric"}:{})}); return s.charAt(0).toUpperCase()+s.slice(1); };
+  const Part=({l,children})=><div style={{marginTop:12}}><div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginBottom:3}}>{l}</div><div style={{fontSize:16,color:G.crm,lineHeight:1.6,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{children}</div></div>;
+  const Mom=({ic,l,first,children})=><div style={{borderTop:first?"none":"1px solid #F0E7DB",paddingTop:first?0:14,marginTop:first?10:16}}><div style={{display:"flex",alignItems:"center",gap:8,fontSize:14,fontWeight:600,color:G.terra}}><MealIcon id={ic} size={17} color={G.terra}/>{l}</div>{children}</div>;
   return (
-        <div className="fade-in">
-
-          {/* ── FILTROS ── */}
-          {(()=>{
-            const filter = diaryFilter;
-            const setFilter = setDiaryFilter;
-            const TYPES = isEn ? [
-              {k:"todas",   label:"All"},
-              {k:"manif",   label:"✦ Evidence"},
-              {k:"intencion", label:"Intention"},
-              {k:"coherencia", label:"Coherence"},
-              {k:"lab",     label:"Reflections"},
-            ] : [
-              {k:"todas",   label:"Todas"},
-              {k:"manif",   label:"✦ Evidencias"},
-              {k:"intencion", label:"Intención"},
-              {k:"coherencia", label:"Coherencia"},
-              {k:"lab",     label:"Reflexiones"},
-            ];
-
-            const filtered = filter==="todas"
-              ? (diaryEntries||[])
-              : filter==="lab"
-                ? (diaryEntries||[]).filter(e=>typeof e.labN==="number")
-                : (diaryEntries||[]).filter(e=>e.labN===filter);
-
-            const months= isEn ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-
-            // Stats
-            const total = (diaryEntries||[]).length;
-            const evidencias = (diaryEntries||[]).filter(e=>e.labN==="manif").length;
-            const coherencias = (diaryEntries||[]).filter(e=>e.labN==="coherencia"&&(e.text==="Sí ✦"||e.text==="Yes ✦")).length;
-
-            return (
-              <div>
-                {/* Stats bar */}
-                {total>0&&(
-                  <div style={{background:G.card,border:`1px solid ${G.bor}`,
-                    borderRadius:14,padding:"14px 16px",marginBottom:16,
-                    display:"flex",gap:16,justifyContent:"space-around"}}>
-                    {(isEn ? [
-                      [total,"entries"],
-                      [evidencias,"evidence"],
-                      [coherencias, coherencias===1?"faithful day":"faithful days"],
-                    ] : [
-                      [total,"entradas"],
-                      [evidencias,"evidencias"],
-                      [coherencias, coherencias===1?"día fiel":"días fiel"],
-                    ]).map(([n,l])=>(
-                      <div key={l} style={{textAlign:"center"}}>
-                        <div style={{fontSize:22,fontWeight:600,color:G.terra,lineHeight:1}}>{n}</div>
-                        <div style={{fontSize:11,color:G.sft,textTransform:"uppercase",
-                          letterSpacing:"0.08em",marginTop:4}}>{l}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Filter chips */}
-                <div style={{display:"flex",gap:6,overflowX:"auto",
-                  paddingBottom:8,marginBottom:16,scrollbarWidth:"none"}}>
-                  {TYPES.map(t=>(
-                    <button key={t.k} onClick={()=>setFilter(t.k)}
-                      style={{padding:"6px 14px",borderRadius:20,fontSize:11,
-                        cursor:"pointer",flexShrink:0,whiteSpace:"nowrap",
-                        border:`1.5px solid ${filter===t.k?G.terra:G.bor}`,
-                        background:filter===t.k?"rgba(198,139,119,.08)":"transparent",
-                        color:filter===t.k?G.terra:G.sft,transition:"all .2s"}}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Entries */}
-                {filtered.length===0&&(
-                  <div style={{textAlign:"center",padding:"40px 20px",
-                    color:G.sft,fontSize:13,lineHeight:1.7}}>
-                    {total===0
-                      ? (isEn?"Your evolution history starts here. Complete your first intention or closing ritual.":"Tu historial de evolución empieza aquí. Completa tu primera intención o ritual de cierre.")
-                      : (isEn?"No entries of this type yet.":"No hay entradas de este tipo todavía.")}
-                  </div>
-                )}
-
-                {filtered.map((entry,i)=>{
-                  const d = new Date(String(entry.date).length===10?entry.date+"T12:00:00":entry.date);
-                  const dateLabel = `${d.getDate()} ${months[d.getMonth()]}`;
-                  const typeIcon = entry.labN==="manif"?"✦"
-                    :entry.labN==="intencion"?"◈"
-                    :entry.labN==="coherencia"
-                      ?((entry.text==="Sí ✦"||entry.text==="Yes ✦")?"✓":"")
-                    :"";
-                  const typeColor = entry.labN==="manif"?G.terra
-                    :entry.labN==="coherencia"&&(entry.text==="Sí ✦"||entry.text==="Yes ✦")?G.grn
-                    :"#5D8AA8";
-                  return (
-                    <div key={i} style={{background:G.card,
-                      border:`1px solid ${G.bor}`,
-                      borderRadius:14,padding:"14px 16px",marginBottom:8}}>
-                      <div style={{display:"flex",justifyContent:"space-between",
-                        alignItems:"center",marginBottom:8}}>
-                        <div style={{display:"flex",alignItems:"center",gap:8}}>
-                          <span style={{fontSize:14,color:typeColor}}>{typeIcon}</span>
-                          <div style={{fontSize:11,color:typeColor,fontWeight:600,
-                            letterSpacing:"0.08em",textTransform:"uppercase"}}>
-                            {diaryTr(entry.labTitle, isEn)}
-                          </div>
-                        </div>
-                        <div style={{fontSize:11,color:G.mtx}}>{dateLabel}</div>
-                      </div>
-                      {entry.q&&entry.labN!=="coherencia"&&(
-                        <div style={{fontSize:11,color:G.sft,fontStyle:"italic",
-                          marginBottom:6,lineHeight:1.5}}>{diaryTr(entry.q, isEn)}</div>
-                      )}
-                      <div style={{fontSize:13,color:G.crm,lineHeight:1.6}}>{entry.labN==="coherencia"?diaryTr(entry.text, isEn):entry.text}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
+    <div className="fade-in">
+      {days.length>0&&<>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"15px 8px",marginBottom:16,textAlign:"center"}}>
+          {[[days.length,t("días escritos","days written")],[n("grat"),t("con gratitud","with gratitude")],[n("evid"),t("con evidencia","with evidence")]].map(([v,l])=>(
+            <div key={l}><div className="serif" style={{fontSize:25,color:G.crm,lineHeight:1.1}}>{v}</div><div style={{fontSize:13,color:G.sft,marginTop:4}}>{l}</div></div>))}
         </div>
+        <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:16}}>
+          {[["all",t("Todo","All")],["grat",t("Gratitud","Gratitude")],["evid",t("Evidencias","Evidence")],["learn",t("Aprendizajes","Learnings")]].map(([k,l])=>(
+            <button key={k} aria-pressed={f===k} onClick={()=>{setF(k);setMax(20);}} style={{padding:"9px 10px",borderRadius:20,fontSize:14,fontWeight:f===k?600:500,cursor:"pointer",fontFamily:"inherit",
+              background:f===k?G.terra:"#FFFFFF",color:f===k?"#fff":G.crm,border:`1px solid ${f===k?G.terra:"#E4D8C8"}`}}>{l}</button>))}
+        </div></>}
+      {L.length===0&&<div style={{textAlign:"center",padding:"36px 18px",color:G.sft,fontSize:16,lineHeight:1.6}}>
+        {days.length?t("Todavía no hay nada aquí.","Nothing here yet."):t("Aquí vas a leer lo que escribas en tus rituales de mañana y de noche.","This is where you'll read what you write in your morning and evening rituals.")}</div>}
+      {L.slice(0,max).map(o=>{
+        const am=(on("grat")&&o.am.grat.length>0)||(f==="all"&&!!o.am.a);
+        const pm=(on("evid")&&!!o.pm.evid)||(on("learn")&&!!(o.pm.learn||o.pm.body))||(f==="all"&&!!o.pm.coh);
+        const ot=f==="all"?o.other:[];
+        return (
+        <div key={o.k} className="card" style={{padding:"17px 18px 19px"}}>
+          <h2 className="serif" style={{fontSize:19,fontWeight:500,color:G.crm,margin:0,lineHeight:1.3}}>{dl(o.k)}</h2>
+          {am&&<Mom ic="breakfast" l={t("Mañana","Morning")} first>
+            {on("grat")&&o.am.grat.length>0&&<Part l={t("Agradecí","I was grateful for")}>{o.am.grat.map((g,i)=><div key={i} style={{display:"flex",gap:9}}><span aria-hidden="true" style={{color:G.terra}}>·</span><span style={{minWidth:0}}>{g}</span></div>)}</Part>}
+            {f==="all"&&o.am.a&&<Part l={diaryTr(o.am.q,isEn)||t("La pregunta del día","The question of the day")}>{o.am.a}</Part>}
+          </Mom>}
+          {pm&&<Mom ic="supper" l={t("Noche","Evening")} first={!am}>
+            {on("evid")&&o.pm.evid&&<Part l={diaryTr(o.pm.evidQ,isEn)||t("Mi evidencia","My evidence")}>{o.pm.evid}</Part>}
+            {on("learn")&&o.pm.learn&&<Part l={t("Lo que aprendí","What I learned")}>{o.pm.learn}</Part>}
+            {on("learn")&&o.pm.body&&<Part l={diaryTr(o.pm.bodyQ,isEn)||t("Cuerpo y mente","Body and mind")}>{o.pm.body}</Part>}
+            {f==="all"&&o.pm.coh&&<div style={{marginTop:12,display:"flex",alignItems:"center",gap:9,flexWrap:"wrap",fontSize:14,color:G.sft}}>{t("Actué desde mi Premise","I acted from my Premise")}
+              <span role="img" aria-label={t(`${o.pm.coh} de 5`,`${o.pm.coh} of 5`)} style={{display:"inline-flex",gap:4}}>{[1,2,3,4,5].map(i=><span key={i} style={{width:9,height:9,borderRadius:"50%",background:i<=o.pm.coh?G.terra:"#EADFD2"}}/>)}</span></div>}
+          </Mom>}
+          {ot.length>0&&<div style={{borderTop:am||pm?"1px solid #F0E7DB":"none",marginTop:am||pm?16:0,paddingTop:am||pm?2:0}}>{ot.map((e,i)=><Part key={i} l={diaryTr(e.q||e.labTitle,isEn)}>{diaryTr(e.text,isEn)}</Part>)}</div>}
+        </div>);})}
+      {L.length>max&&<button className="bgh" onClick={()=>setMax(max+30)} style={{width:"100%",padding:14,fontSize:15}}>{t(`Ver más (${L.length-max})`,`See more (${L.length-max})`)}</button>}
+    </div>
   );
 }
 
@@ -14200,7 +14137,6 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
   const [intencion, setIntencion] = useState("");
   const [intencionDraft, setIntencionDraft] = useState("");
   const [intencionSaved, setIntencionSaved] = useState(false);
-  const [fiel, setFiel] = useState(null); // true/false/null
 
   const saveIntencion = async(text) => {
     const today = localDateStr();
@@ -14221,28 +14157,6 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
     setTimeout(()=>setIntencionSaved(false), 2000);
   };
 
-  const saveFiel = async(val) => {
-    setFiel(val);
-    const today = localDateStr();
-    const entry = {
-      date: today,
-      labN: "coherencia",
-      labTitle: isEn?"Coherence":"Coherencia",
-      q: isEn?"Were you true to yourself today?":"¿Fuiste fiel a ti misma hoy?",
-      text: val ? (isEn?"Yes ✦":"Sí ✦") : (isEn?"Not yet":"Todavía no"),
-      time: new Date().toISOString(),
-    };
-    const updated = [entry, ...(diaryEntries||[]).filter(e=>!(e.date===today&&e.labN==="coherencia"))];
-    await save("diary_entries", updated);
-    setDiaryEntries(updated);
-
-    // Also save numeric score to bitacoraLog so AI analysis can read it
-    const score = val ? 100 : 30;
-    const currentBit = await loadJSON(BITACORA_KEY) || {};
-    const updatedBit = {...currentBit, [today]: {...(currentBit[today]||{}), coherencia: score}};
-    await save(BITACORA_KEY, updatedBit);
-  };
-
   useEffect(()=>{
     loadJSON("diary_entries").then(d=>{
       if(d) {
@@ -14256,8 +14170,6 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
           const morningInt = bitacoraLog?.[today]?.morning?.intencion;
           if(morningInt) setIntencion(morningInt);
         }
-        const todayFiel = d.find(e=>e.date===today&&e.labN==="coherencia");
-        if(todayFiel) setFiel(todayFiel.text==="Sí ✦"||todayFiel.text==="Yes ✦");
       }
     });
     loadJSON("manifestacion").then(m=>{ if(m) setManif(m); });
@@ -14970,47 +14882,6 @@ function HealingScreen({profile, meals, workoutLog, sleepLog, healingLog, gymDay
             return null; // handled by dedicated component
           })()}
           <ProyectosAfirmaciones/>
-
-          {/* ── 4. BITÁCORA DE COHERENCIA ── */}
-          <div style={{background:G.card,border:`1px solid ${fiel!==null?G.terra:G.bor}`,
-            borderRadius:16,padding:"16px",marginBottom:16}}>
-            <div style={{fontSize:11,color:"rgba(212,160,144,0.6)",letterSpacing:"0.12em",
-              textTransform:"uppercase",fontWeight:600,marginBottom:10}}>
-              {isEn?"Closing the day":"Cierre del día"}
-            </div>
-            <div style={{fontFamily:"'Fraunces',serif",fontSize:16,color:G.crm,
-              lineHeight:1.5,marginBottom:16}}>
-              {isEn?"Were you true to yourself today?":"¿Fuiste fiel a ti misma hoy?"}
-            </div>
-            {fiel===null ? (
-              <div style={{display:"flex",gap:10}}>
-                <button onClick={()=>saveFiel(true)}
-                  style={{flex:1,padding:"12px",borderRadius:12,cursor:"pointer",
-                    background:"rgba(90,122,98,.08)",border:`1px solid rgba(90,122,98,.3)`,
-                    fontSize:14,color:G.grn,fontWeight:500}}>
-                  {isEn?"Yes ✦":"Sí ✦"}
-                </button>
-                <button onClick={()=>saveFiel(false)}
-                  style={{flex:1,padding:"12px",borderRadius:12,cursor:"pointer",
-                    background:"rgba(198,139,119,.06)",border:`1px solid rgba(198,139,119,.2)`,
-                    fontSize:14,color:G.terra,fontWeight:500}}>
-                  {isEn?"Not yet":"Todavía no"}
-                </button>
-              </div>
-            ) : (
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <div style={{fontSize:16,fontWeight:600,
-                  color:fiel?G.grn:G.terra}}>
-                  {fiel?(isEn?"Yes ✦":"Sí ✦"):(isEn?"Not yet":"Todavía no")}
-                </div>
-                <button onClick={()=>setFiel(null)}
-                  style={{fontSize:11,color:G.mtx,background:"transparent",
-                    border:"none",cursor:"pointer"}}>
-                  {isEn?"Change":"Cambiar"}
-                </button>
-              </div>
-            )}
-          </div>
 
         </div>
       )}
@@ -17874,7 +17745,8 @@ function MorningRitual({profile, premise, healingLog, onComplete, onSaveHealing,
       cierreQ: welcome.q,
       morningTime: new Date().toISOString(),
     };
-    const newLog = {...(healingLog||{}), [today]:{...((healingLog||{})[today]||{}), ...entry}};
+    const freshHl = (await loadJSON("healing_log")) || healingLog || {};
+    const newLog = {...freshHl, [today]:{...(freshHl[today]||{}), ...entry}};
     await save("healing_log", newLog);
     if(onSaveHealing) onSaveHealing(newLog);
     await save("morning_done:"+today, "1");
@@ -21196,7 +21068,7 @@ function SleepAffirmationCard({sleepAffirmation, sleepAffirmationLoading, sleepA
   );
 }
 
-function EveningRitual({profile, meals, healingLog, sleepLog, workoutLog, gymDay, activeLab, onComplete, bitacoraLog, onBitacoraUpdate, anthropicKey}) {
+function EveningRitual({onSaveHealing, profile, meals, healingLog, sleepLog, workoutLog, gymDay, activeLab, onComplete, bitacoraLog, onBitacoraUpdate, anthropicKey}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const today = localDateStr();
@@ -21678,8 +21550,16 @@ Responde SOLO la afirmación, sin comillas ni explicación.`;
       manifText: manifText.trim(),
       eveningTime: new Date().toISOString(),
     };
-    const newLog = {...(healingLog||{}), [today]:{...((healingLog||{})[today]||{}), evening: entry}};
+    const freshHl = (await loadJSON("healing_log")) || healingLog || {};
+    const newLog = {...freshHl, [today]:{...(freshHl[today]||{}), evening: entry}};
     await save("healing_log", newLog);
+    if(onSaveHealing) onSaveHealing(newLog);
+    if(coherencia) {
+      const freshBit = (await loadJSON(BITACORA_KEY)) || {};
+      const nb = {...freshBit, [today]:{...(freshBit[today]||{}), coherencia: coherencia*20}};
+      await save(BITACORA_KEY, nb);
+      if(onBitacoraUpdate) onBitacoraUpdate(nb);
+    }
     await save("evening_done:"+today, "1");
     setSaving(false);
     stopAudio();
@@ -24017,7 +23897,7 @@ function App() {
   anthropicKey={anthropicKey}
 /></HistorialErrorBoundary>}
         {screen==="morning"&&<MorningRitual profile={profile} premise={premise} healingLog={healingLog} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{const today=localDateStr();await save("morning_done:"+today,"1");setMorningDone(true);setScreen("home");}} onSaveHealing={(hl)=>{setHealingLog(hl);save("healing_log",hl);}}/>}
-        {screen==="evening"&&<EveningRitual profile={profile} meals={meals} healingLog={healingLog} sleepLog={sleepLog} workoutLog={workoutLog} gymDay={gymDay} activeLab={activeLab} bitacoraLog={bitacoraLog} anthropicKey={anthropicKey} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{
+        {screen==="evening"&&<EveningRitual onSaveHealing={(hl)=>setHealingLog(hl)} profile={profile} meals={meals} healingLog={healingLog} sleepLog={sleepLog} workoutLog={workoutLog} gymDay={gymDay} activeLab={activeLab} bitacoraLog={bitacoraLog} anthropicKey={anthropicKey} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{
           const today = localDateStr();
           await save("night_mode:"+today, "1");
           setNightMode(true);
