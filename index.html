@@ -5825,6 +5825,7 @@ function HomeScreen({onBitacoraUpdate, routines, profile, setProfile, saveData, 
   const pilarActual = todayPilar
     ? (premise?.areas?.find(a=>a.id===todayPilar) || PREMISE_PILLARS.find(p=>p.id===todayPilar))
     : null;
+  const clarosOn = useClaros().on;
   const nightClosed = todayHealing.coherencia !== undefined || !!todayHealing.evening;
   const todayWorkout = workoutLog?.[today];
   const [premiseExpanded, setPremiseExpanded] = useState(false);
@@ -6023,7 +6024,7 @@ function HomeScreen({onBitacoraUpdate, routines, profile, setProfile, saveData, 
       <WeeklyDigestCard profile={profile} anthropicKey={anthropicKey}/>
 
       {/* ── EVENING RITUAL CARD ── */}
-      <EveningRitualCard nightClosed={nightClosed} onNavigate={onNavigate} bitacoraLog={bitacoraLog}/>
+      {clarosOn?<ClarosHomeCard onNavigate={onNavigate}/>:<EveningRitualCard nightClosed={nightClosed} onNavigate={onNavigate} bitacoraLog={bitacoraLog}/>}
 
 
       {/* Calories + 4 macro circles */}
@@ -10712,7 +10713,7 @@ function readFoodDays() {
     if(Object.keys(S).length) out[k.slice(9)]={S,T,n:Object.keys(S).length}; } } catch(e){}
   return out;
 }
-function computePatterns(records, foods, tgt, isEn) {
+function computePatterns(records, foods, tgt, isEn, nights) {
   const t=(es,en)=>isEn?en:es, POS=["energizada","clara","calmada"], NEG=["cansada","ansiosa","pesada"];
   const next=d=>{ const x=new Date(d+"T12:00:00"); x.setDate(x.getDate()+1); return localDateStr(x); };
   const sl=r=>r?.morning?.sueno||r?.sueno||null, mood=r=>{ const g=r?.morning?.energiaTags||[]; if(!g.length) return null; return g.filter(x=>POS.includes(x)).length>g.filter(x=>NEG.includes(x)).length; };
@@ -10724,6 +10725,11 @@ function computePatterns(records, foods, tgt, isEn) {
     out.push(o); };
   // 1. sueño → ánimo de la mañana
   add("sleep_mood","mood",R.filter(([,r])=>sl(r)&&mood(r)!==null).map(([,r])=>[sl(r)==="bien",mood(r)]),6,t("Tu sueño y tu ánimo al despertar","Your sleep and your mood on waking"),t("Dormiste bien","You slept well"),t("No dormiste bien","You didn't sleep well"),t("Amaneciste con buen ánimo","You woke up in a good mood"));
+  // 1b. Días claros: sueño de esa mañana → cómo terminó el día y ganas de tomar
+  const C=Object.entries(nights||{}).filter(([d,x])=>x&&by[d]&&sl(by[d])).map(([d,x])=>[sl(by[d])==="bien",x]);
+  if(C.length){ const y=t("Dormiste bien","You slept well"), z=t("No dormiste bien","You didn't sleep well");
+    add("sleep_night","mood",C.filter(x=>x[1].mood!=null).map(x=>[x[0],x[1].mood>=3]),6,t("Tu sueño y cómo terminas el día","Your sleep and how your day ends"),y,z,t("Terminaste bien el día","Your day ended well"));
+    add("sleep_crav","mood",C.filter(x=>x[1].cravings!=null).map(x=>[x[0],x[1].cravings>0]),6,t("Tu sueño y las ganas de tomar","Your sleep and the urge to drink"),y,z,t("Tuviste ganas de tomar","You felt the urge to drink")); }
   // 2. cada comida → cómo te dejó
   const M=[]; R.forEach(([d,r])=>{ Object.entries(r.feel||{}).forEach(([id,v])=>{ const f=foods[d]?.S?.[id]; if(f&&f.k>=100) M.push([f,v]); }); });
   const E=x=>x[1]==="energia", res=t("Quedaste con energía","You were left energised");
@@ -10742,7 +10748,7 @@ function computePatterns(records, foods, tgt, isEn) {
 }
 function PatronesScreen({records, profile, isEn}) {
   const t=(es,en)=>isEn?en:es;
-  const {list,meals}=React.useMemo(()=>computePatterns(records,readFoodDays(),calcTargets(profile,"rest",7.5),isEn),[records,profile,isEn]);
+  const {nights}=useClaros(), {list,meals}=React.useMemo(()=>computePatterns(records,readFoodDays(),calcTargets(profile,"rest",7.5),isEn,nights),[records,profile,isEn,nights]);
   const seen=list.filter(x=>x.state==="clear"||x.state==="hint").sort((a,b)=>(a.state==="clear"?0:1)-(b.state==="clear"?0:1)), none=list.filter(x=>x.state==="none"), wait=list.filter(x=>x.state==="wait");
   const Bar=({l,a,n,strong})=>{ const p=Math.round(100*a/n); return <div style={{marginTop:12}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6}}><span style={{fontSize:15,color:G.crm}}>{l}</span><span style={{fontSize:15,color:G.crm,fontWeight:600,whiteSpace:"nowrap"}}>{t(`${a} de ${n}`,`${a} of ${n}`)}</span></div>
     <div style={{height:9,borderRadius:5,background:"#F0E7DB",overflow:"hidden"}} aria-hidden="true"><div style={{height:"100%",width:p+"%",borderRadius:5,background:strong?G.terra:"#CDB9A6"}}/></div></div>; };
@@ -10771,9 +10777,154 @@ function PatronesScreen({records, profile, isEn}) {
   );
 }
 
+// ─── DÍAS CLAROS: contador y un solo cierre de noche para quien está dejando el alcohol ───
+// Apagado por defecto. Se guarda por cuenta en este celular y en la tabla dias_claros (una fila por noche;
+// la fila 1900-01-01 guarda la fecha de inicio). No se envía a la IA.
+const CLAROS_CFG="1900-01-01", CLAROS_DAY=/^\d{4}-\d{2}-\d{2}$/;
+const Claros=(()=>{
+  let uid=null, ref=null, busy=false, again=false, timer=null; const subs=new Set();
+  const empty=()=>({cfg:null,nights:{},dirty:{}}); let s=empty();
+  const read=u=>{ try { const x=JSON.parse(localStorage.getItem("fund_dias_claros:"+u)||"null"); return x&&x.nights?{...empty(),...x}:empty(); } catch(e){ return empty(); } };
+  const tell=()=>subs.forEach(f=>f(n=>n+1));
+  const keep=()=>{ let ok=true; if(uid) try { localStorage.setItem("fund_dias_claros:"+uid,JSON.stringify(s)); } catch(e){ ok=false; } tell(); return ok; };
+  const later=()=>{ if(timer) clearTimeout(timer); timer=setTimeout(()=>{timer=null;sync();},800); };
+  const call=async(path,opts={})=>{
+    const go=t=>fetch(`${SUPABASE_URL}/rest/v1/${path}`,{...opts,headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":`Bearer ${t}`,...(opts.headers||{})}});
+    let r=await go(localStorage.getItem("fund_sb_token")); if((r.status===401||r.status===403)&&ref){ const n=await ref(); if(n) r=await go(n); }
+    if(!r.ok) throw new Error("claros "+r.status); return r;
+  };
+  // Primero traer y luego subir; por cada noche gana la versión más nueva
+  const sync=async()=>{
+    if(!uid) return; if(busy){ again=true; return; } busy=true; const me=uid;
+    try {
+      const rows=await call(`dias_claros?user_id=eq.${me}&select=day,data,updated_at&order=day.desc&limit=1000`).then(r=>r.json()); if(uid!==me) return;
+      (Array.isArray(rows)?rows:[]).forEach(r=>{ const u=Date.parse(r.updated_at)||0, d={...r.data,u};
+        if(r.day===CLAROS_CFG){ if(!s.cfg||u>s.cfg.u){ s.cfg=d; delete s.dirty[CLAROS_CFG]; } }
+        else if(!s.nights[r.day]||u>s.nights[r.day].u){ s.nights[r.day]=d; delete s.dirty[r.day]; } });
+      const sent={...s.dirty}, out=Object.keys(sent).map(day=>{ const x=day===CLAROS_CFG?s.cfg:s.nights[day]; if(!x) return null; const {u,...data}=x; return {user_id:me,day,data,updated_at:new Date(u).toISOString()}; }).filter(Boolean);
+      if(out.length) await call("dias_claros?on_conflict=user_id,day",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(out)});
+      if(uid!==me) return; for(const k in sent) if(s.dirty[k]===sent[k]) delete s.dirty[k];
+      keep();
+    } catch(e){} finally { busy=false; if(again){ again=false; later(); } }
+  };
+  return {
+    get:()=>s, subs, sync,
+    user:(u,refresh)=>{ ref=refresh; if(u!==uid){ uid=u||null; s=uid?read(uid):empty(); tell(); } if(uid) sync(); },
+    night:(day,d)=>{ const u=Date.now(); s.nights={...s.nights,[day]:{...(s.nights[day]||{}),...d,u}}; s.dirty[day]=u; const ok=keep(); later(); return ok; },
+    cfg:d=>{ const u=Date.now(); s.cfg={...(s.cfg||{}),...d,u}; s.dirty[CLAROS_CFG]=u; const ok=keep(); later(); return ok; },
+    load:async file=>{ const j=JSON.parse(await file.text()); if(!j||j.app!=="DiasClaros"||typeof j.nights!=="object"||!j.nights) throw new Error("no");
+      let n=0; const next={...s.nights};
+      Object.entries(j.nights).forEach(([d,x])=>{ if(!CLAROS_DAY.test(d)||d===CLAROS_CFG||!x) return; const u=Date.parse(x.updatedAt)||1; if(next[d]&&next[d].u>=u) return;
+        const tx=v=>typeof v==="string"?v:"", nu=(v,m)=>Number.isInteger(v)&&v>=0&&v<=m?v:null;
+        next[d]={mood:nu(x.mood,4),cravings:nu(x.cravings,3),feel:tx(x.feel),win:tx(x.win),release:tx(x.release),u}; s.dirty[d]=u; n++; });
+      s.nights=next; if(!s.cfg||!s.cfg.start) if(CLAROS_DAY.test(j.start||"")){ const u=Date.now(); s.cfg={start:j.start,on:true,u}; s.dirty[CLAROS_CFG]=u; }
+      if(!keep()) throw new Error("full"); later(); return n; }
+  };
+})();
+function useClaros(){ const [,f]=useState(0); useEffect(()=>{ Claros.subs.add(f); return ()=>{Claros.subs.delete(f);}; },[]); const s=Claros.get(); return {on:!!(s.cfg&&s.cfg.on&&s.cfg.start),start:s.cfg?.start||null,nights:s.nights}; }
+const clarosN=(start,day)=>Math.max(1,Math.round((new Date(day+"T12:00:00")-new Date(start+"T12:00:00"))/86400000)+1);
+// Hasta las 5 a. m. la noche sigue siendo la del día anterior
+const clarosTonight=()=>{ const d=new Date(); if(d.getHours()<5) d.setDate(d.getDate()-1); return localDateStr(d); };
+const CLAROS_T=isEn=>({mood:isEn?["Very bad","Bad","So-so","Good","Very good"]:["Muy mal","Mal","Regular","Bien","Muy bien"],crav:isEn?["None","Mild","Strong","Very strong"]:["Ninguna","Leves","Fuertes","Muy fuertes"]});
+const CLAROS_Q=[["¿Qué me pidió el cuerpo hoy, y qué le di?","What did my body ask for today, and what did I give it?"],["¿En qué momento del día me sentí más yo?","When did I feel most like myself today?"],["¿Qué hice hoy solo para mí?","What did I do today just for me?"],["¿A quién o a qué le dije que no, y cómo me sentí?","Who or what did I say no to, and how did it feel?"],["¿Qué pensamiento se repitió hoy? ¿Es un hecho o una interpretación?","Which thought kept coming back today? Is it a fact or an interpretation?"],["¿Qué me dio paz hoy?","What gave me peace today?"],["Si mi mejor amiga hubiera vivido mi día, ¿qué le diría?","If my best friend had lived my day, what would I tell her?"],["¿Qué patrón noté hoy, y qué hice distinto?","What pattern did I notice today, and what did I do differently?"],["¿Qué me dio ganas de tomar, y qué hice en su lugar?","What made me want to drink, and what did I do instead?"],["¿De qué me siento orgullosa hoy?","What am I proud of today?"]];
+
+function ClarosNight({day:day0, premise, onSaveHealing, onBitacoraUpdate, onComplete, onCancel, onBreathe}) {
+  const isEn=uiEn(), t=(es,en)=>isEn?en:es, T=CLAROS_T(isEn), {start,nights}=useClaros();
+  const [day]=useState(day0||clarosTonight()), old=nights[day]||{}, dk="fund_claros_borrador:"+day;
+  const [v,setV]=useState(()=>{ let d=null; try { d=JSON.parse(localStorage.getItem(dk)||"null"); } catch(e){} return {mood:null,cravings:null,feel:"",win:"",release:"",coh:null,...Object.fromEntries(["mood","cravings","feel","win","release"].filter(k=>old[k]!=null).map(k=>[k,old[k]])),...(d||{})}; });
+  const [step,setStep]=useState(0), [saving,setSaving]=useState(false), [err,setErr]=useState("");
+  const set=(k,x)=>setV(p=>{ const n={...p,[k]:x}; try { localStorage.setItem(dk,JSON.stringify(n)); } catch(e){} return n; });
+  const box=React.useRef(null); useEffect(()=>{ if(box.current) box.current.scrollTop=0; },[step]);
+  const n=start?clarosN(start,day):null, before=start&&day<start, q=CLAROS_Q[Math.floor(new Date(day+"T12:00:00")/86400000)%CLAROS_Q.length][isEn?1:0];
+  const dl=new Date(day+"T12:00:00").toLocaleDateString(isEn?"en-US":"es",{weekday:"long",day:"numeric",month:"long"});
+  const some=v.mood!==null||v.cravings!==null||[v.feel,v.win,v.release].some(x=>(x||"").trim());
+  const finish=async()=>{
+    if(!some||saving) return; setSaving(true); setErr("");
+    try {
+      if(!Claros.night(day,{mood:v.mood,cravings:v.cravings,feel:(v.feel||"").trim(),win:(v.win||"").trim(),release:(v.release||"").trim()})) throw new Error("full");
+      const hl=(await loadJSON("healing_log"))||{}, ev={...(hl[day]?.evening||{}),claros:true,eveningTime:new Date().toISOString(),...(v.coh?{coherencia:v.coh}:{})};
+      const nh={...hl,[day]:{...(hl[day]||{}),evening:ev}}; await save("healing_log",nh); onSaveHealing&&onSaveHealing(nh);
+      if(v.mood!==null||v.coh){ const b=(await loadJSON(BITACORA_KEY))||{}, r=b[day]||{};
+        const nb={...b,[day]:{...r,...(v.coh?{coherencia:v.coh*20}:{}),...(v.mood!==null?{evening:{...(r.evening||{}),comoFue:v.mood<2?"dificil":v.mood===2?"regular":"bien",timestamp:new Date().toISOString()}}:{})}};
+        await save(BITACORA_KEY,nb); onBitacoraUpdate&&onBitacoraUpdate(nb); }
+      await save("evening_done:"+day,"1"); try { localStorage.removeItem(dk); } catch(e){}
+      setStep(2);
+    } catch(e){ setErr(t("No se pudo guardar. Lo que escribiste sigue aquí: intenta de nuevo.","Couldn't save. What you wrote is still here: try again.")); }
+    setSaving(false);
+  };
+  const ink="#F9F5F0", soft="rgba(249,245,240,.74)";
+  const H=x=><div style={{fontSize:16,fontWeight:600,color:ink,margin:"26px 0 10px",lineHeight:1.4}}>{x}</div>;
+  const chips=(k,opts,label)=><div role="group" aria-label={label} style={{display:"flex",flexWrap:"wrap",gap:8}}>{opts.map((o,i)=>{ const on=v[k]===i; return <button key={o} aria-pressed={on} onClick={()=>set(k,on?null:i)} style={{padding:"12px 16px",minHeight:46,borderRadius:24,fontSize:16,fontFamily:"inherit",cursor:"pointer",fontWeight:on?600:400,background:on?"#E3B25F":"rgba(255,255,255,.07)",color:on?"#241811":ink,border:`1px solid ${on?"#E3B25F":"rgba(255,255,255,.2)"}`}}>{o}</button>; })}</div>;
+  const area=(k,ph,h,label)=><textarea aria-label={label} value={v[k]} onChange={e=>set(k,e.target.value)} placeholder={ph} style={{width:"100%",minHeight:h,background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.2)",borderRadius:14,padding:"13px 15px",color:ink,fontSize:17,lineHeight:1.55,fontFamily:"inherit",resize:"vertical",boxSizing:"border-box",outline:"none"}}/>;
+  const main={width:"100%",padding:17,borderRadius:16,border:"none",background:"#E3B25F",color:"#241811",fontSize:17,fontWeight:600,fontFamily:"inherit",cursor:"pointer",marginTop:28}, link={width:"100%",padding:14,background:"none",border:"none",color:soft,fontSize:16,fontFamily:"inherit",cursor:"pointer",marginTop:4};
+  const hard=v.cravings>=2||v.mood===0;
+  return ReactDOM.createPortal(
+    <div ref={box} style={{fontFamily:"'DM Sans',sans-serif",position:"fixed",inset:0,zIndex:400,overflowY:"auto",WebkitOverflowScrolling:"touch",background:"linear-gradient(180deg,#1E1410,#2A1E18)",padding:"calc(env(safe-area-inset-top,0px) + 30px) 22px calc(env(safe-area-inset-bottom,0px) + 40px)"}}>
+      <style>{".cln textarea::placeholder{color:rgba(249,245,240,.5)}"}</style>
+      <div className="cln" style={{maxWidth:480,margin:"0 auto"}}>
+        {step===2 ? <div style={{textAlign:"center",paddingTop:"14vh"}}>
+          <div aria-hidden="true" style={{fontSize:34,color:"#E3B25F"}}>✦</div>
+          <h1 className="serif" style={{fontSize:32,fontWeight:400,color:ink,margin:"14px 0 10px",lineHeight:1.25}}>{before||!n?t("Noche guardada","Night saved"):t(`Día ${n}, cerrado`,`Day ${n}, closed`)}</h1>
+          <p style={{fontSize:17,color:soft,lineHeight:1.6,margin:0}}>{hard?t("Gracias por escribirlo tal como fue. No tienes que pasar esta noche sola: ¿a quién puedes escribirle ahora?","Thank you for writing it as it was. You don't have to go through tonight alone: who could you message now?"):t("Ya lo dejaste escrito. Ahora puedes descansar.","It's written down. Now you can rest.")}</p>
+          <button onClick={onComplete} style={main}>{t("Terminar","Finish")}</button>
+          {onBreathe&&<button onClick={onBreathe} style={link}>{t("Respirar un momento antes de dormir","Breathe for a moment before sleep")}</button>}
+        </div> : <>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:12}}>
+            <h1 className="serif" style={{fontSize:30,fontWeight:400,color:ink,margin:0}}>{before||!n?t("Mi noche","My night"):t(`Día ${n}`,`Day ${n}`)}</h1>
+            <span style={{fontSize:15,color:soft}}>{step+1} {t("de","of")} 2</span></div>
+          <div style={{fontSize:16,color:soft,marginTop:4}}>{dl.charAt(0).toUpperCase()+dl.slice(1)}</div>
+          {step===0 ? <>
+            {H(t("¿Cómo me sentí hoy?","How did I feel today?"))}{chips("mood",T.mood,t("¿Cómo me sentí hoy?","How did I feel today?"))}
+            {H(t("Ganas de tomar","Urge to drink"))}{chips("cravings",T.crav,t("Ganas de tomar","Urge to drink"))}
+            {H(t("Lo que siento","What I feel"))}<p className="serif" style={{fontSize:18,fontStyle:"italic",color:soft,lineHeight:1.5,margin:"0 0 12px"}}>{q}</p>
+            {area("feel",t("Sin ordenar, sin corregir. También puedes dictarlo.","No order, no fixing. You can dictate it too."),150,t("Lo que siento","What I feel"))}
+            <button onClick={()=>setStep(1)} style={main}>{t("Seguir","Continue")}</button>
+            <button onClick={onCancel||onComplete} style={link}>{t("Ahora no","Not now")}</button>
+          </> : <>
+            {H(t("Algo bueno de hoy, o una evidencia de que voy creciendo","Something good today, or evidence that I'm growing"))}{area("win",t("Por pequeño que sea","However small"),92,t("Algo bueno de hoy","Something good today"))}
+            {H(t("Lo que suelto esta noche","What I let go of tonight"))}{area("release",t("Un pensamiento, una culpa, una expectativa","A thought, some guilt, an expectation"),92,t("Lo que suelto","What I let go of"))}
+            {!!premise&&<>{H(t("¿Cuánto actué desde mi Premise? (opcional)","How much did I act from my Premise? (optional)"))}
+              <div role="group" style={{display:"flex",gap:8}}>{[1,2,3,4,5].map(i=><button key={i} aria-pressed={v.coh===i} onClick={()=>set("coh",v.coh===i?null:i)} style={{flex:1,minHeight:48,borderRadius:14,fontSize:17,fontFamily:"inherit",cursor:"pointer",background:v.coh===i?"#E3B25F":"rgba(255,255,255,.07)",color:v.coh===i?"#241811":ink,border:`1px solid ${v.coh===i?"#E3B25F":"rgba(255,255,255,.2)"}`}}>{i}</button>)}</div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:14,color:soft,marginTop:6}}><span>{t("Poco","A little")}</span><span>{t("Mucho","A lot")}</span></div></>}
+            {err&&<p role="alert" style={{fontSize:16,color:"#F3B7A4",lineHeight:1.5,margin:"18px 0 0"}}>{err}</p>}
+            <button onClick={finish} disabled={!some||saving} style={{...main,opacity:some&&!saving?1:.45}}>{t("Cerrar el día","Close the day")}</button>
+            <button onClick={()=>setStep(0)} style={link}>{t("Volver","Back")}</button>
+          </>}
+        </>}
+      </div>
+    </div>, document.body);
+}
+function ClarosHomeCard({onNavigate}) {
+  const isEn=uiEn(), t=(es,en)=>isEn?en:es, {start,nights}=useClaros(), day=clarosTonight(), n=clarosN(start,day), done=!!nights[day], h=new Date().getHours();
+  const night=h>=18||h<5;
+  return <button onClick={()=>onNavigate(night&&!done?"evening":"bitacora")} style={{width:"100%",display:"flex",alignItems:"center",gap:15,textAlign:"left",fontFamily:"inherit",cursor:"pointer",background:"linear-gradient(135deg,#3A2820,#1E140E)",border:"none",borderRadius:20,padding:"16px 18px",marginBottom:12}}>
+    <span className="serif" style={{fontSize:36,color:"#E3B25F",lineHeight:1,minWidth:44,textAlign:"center"}}>{n}</span>
+    <span style={{flex:1,minWidth:0}}><span className="serif" style={{display:"block",fontSize:19,color:"#F9F5F0"}}>{n===1?t("día claro","clear day"):t("días claros","clear days")}</span>
+      <span style={{display:"block",fontSize:15,color:"rgba(249,245,240,.76)",marginTop:3,lineHeight:1.4}}>{done?t("Tu noche ya está escrita. Descansa.","Tonight is written. Rest well."):night?t("Cierra tu día. Son dos minutos.","Close your day. It takes two minutes."):t("Esta noche escribes cómo te fue.","Tonight you write how it went.")}</span></span>
+    <span aria-hidden="true" style={{fontSize:22,color:"#E3B25F"}}>›</span></button>;
+}
+function ClarosSettings({isEn}) {
+  const t=(es,en)=>isEn?en:es, {on,start,nights}=useClaros(), [open,setOpen]=useState(false), [d,setD]=useState(null), [msg,setMsg]=useState(""), file=React.useRef(null), n=Object.keys(nights).length;
+  const pick=async e=>{ const f=e.target.files?.[0]; e.target.value=""; if(!f) return; try { const k=await Claros.load(f); setMsg(k?t(`Listo: entraron ${k} noches.`,`Done: ${k} nights imported.`):t("Esas noches ya estaban aquí.","Those nights were already here.")); } catch(x){ setMsg(t("Ese archivo no es de Días Claros. No se cambió nada.","That isn't a Clear Days file. Nothing was changed.")); } };
+  const val=d??start??localDateStr(), b={width:"100%",padding:14,borderRadius:14,fontSize:16,fontFamily:"inherit",cursor:"pointer",marginTop:10};
+  return <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"4px 16px",marginBottom:10}}>
+    <button aria-expanded={open} onClick={()=>setOpen(!open)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,background:"none",border:"none",padding:"13px 0",fontFamily:"inherit",textAlign:"left",cursor:"pointer"}}>
+      <span><span style={{display:"block",fontSize:16,fontWeight:600,color:G.crm}}>{t("Días claros","Clear days")}</span><span style={{display:"block",fontSize:15,color:G.sft,marginTop:3,lineHeight:1.4}}>{on?t(`Activo · ${n} noches escritas`,`On · ${n} nights written`):t("Para quien está dejando el alcohol","For anyone giving up alcohol")}</span></span>
+      <span aria-hidden="true" style={{fontSize:20,color:G.sft,transform:open?"rotate(90deg)":"none"}}>›</span></button>
+    {open&&<div style={{paddingBottom:16}}>
+      <p style={{fontSize:15,color:G.sft,lineHeight:1.55,margin:"0 0 14px"}}>{t("Cuenta tus días y cambia el ritual de noche por un cierre de dos pasos. Solo tú lo ves en la app, y no se envía a la IA.","It counts your days and replaces the evening ritual with a two-step close. Only you see it in the app, and it isn't sent to the AI.")}</p>
+      <label style={{display:"block",fontSize:15,fontWeight:600,color:G.crm}}>{t("Mi primer día","My first day")}<input type="date" value={val} max={localDateStr()} onChange={e=>setD(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:6,padding:"12px 13px",fontSize:16,borderRadius:12,border:"1px solid #E4D8C8",background:"#FFFDFA",color:G.crm,fontFamily:"inherit"}}/></label>
+      {(!on||(d&&d!==start))&&<button disabled={!CLAROS_DAY.test(val)||val>localDateStr()} onClick={()=>{Claros.cfg({on:true,start:val});setD(null);setMsg(t("Guardado.","Saved."));}} style={{...b,background:G.terra,color:"#fff",border:"none",fontWeight:600}}>{on?t("Guardar la fecha","Save the date"):t("Activar","Turn on")}</button>}
+      <button onClick={()=>file.current&&file.current.click()} style={{...b,background:"#FFFDFA",color:G.crm,border:"1px solid #E4D8C8"}}>{t("Traer mis noches desde un archivo","Bring in my nights from a file")}</button><input ref={file} type="file" accept=".json,application/json" onChange={pick} style={{display:"none"}}/>
+      {on&&<button onClick={()=>{Claros.cfg({on:false});setMsg(t("Apagado. Tus noches siguen guardadas.","Off. Your nights are still saved."));}} style={{...b,background:"none",border:"none",color:G.sft}}>{t("Apagar (no se borra nada)","Turn off (nothing is deleted)")}</button>}
+      {msg&&<p role="status" style={{fontSize:15,color:"#4F7355",margin:"10px 0 0",lineHeight:1.5}}>{msg}</p>}
+    </div>}
+  </div>;
+}
+
 // ─── DIARIO: lo que se escribe en los rituales, día por día ───
 // Fuentes: healing_log (rituales de mañana y noche) y diary_entries (evidencias, intenciones y reflexiones)
-function buildDiary(hl, entries) {
+function buildDiary(hl, entries, nights) {
   const D={}, tx=x=>typeof x==="string"?x.trim():"", day=k=>D[k]||(D[k]={am:{grat:[]},pm:{},other:[]});
   Object.entries(hl&&typeof hl==="object"?hl:{}).forEach(([k,v])=>{
     if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!v||typeof v!=="object") return;
@@ -10788,27 +10939,30 @@ function buildDiary(hl, entries) {
     const o=day(k);
     if(e.labN==="manif"){ o.pm.evid=tx(e.text); o.pm.evidQ=tx(e.q); } else o.other.push(e);
   });
-  return Object.keys(D).sort().reverse().map(k=>({k,...D[k]})).filter(o=>o.am.grat.length||o.am.a||o.pm.learn||o.pm.body||o.pm.evid||o.pm.coh||o.other.length);
+  Object.entries(nights||{}).forEach(([k,x])=>{ if(!x) return; const o=day(k); o.cl={mood:x.mood,crav:x.cravings,feel:tx(x.feel),win:tx(x.win),rel:tx(x.release)}; });
+  return Object.keys(D).sort().reverse().map(k=>({k,...D[k]})).filter(o=>o.cl||o.am.grat.length||o.am.a||o.pm.learn||o.pm.body||o.pm.evid||o.pm.coh||o.other.length);
 }
-function DiarioEntradas({isEn}) {
+function DiarioEntradas({isEn, onSaveHealing, onBitacoraUpdate}) {
   const t=(es,en)=>isEn?en:es;
-  const [days,setDays]=useState(null), [f,setF]=useState("all"), [max,setMax]=useState(20);
-  useEffect(()=>{ Promise.all([loadJSON("healing_log"),loadJSON("diary_entries")]).then(([h,d])=>setDays(buildDiary(h,d))).catch(()=>setDays([])); },[]);
+  const [raw,setRaw]=useState(null), [f,setF]=useState("all"), [max,setMax]=useState(20), [edit,setEdit]=useState(null), cl=useClaros(), CT=CLAROS_T(isEn);
+  const days=React.useMemo(()=>raw&&buildDiary(raw[0],raw[1],cl.nights),[raw,cl.nights]);
+  useEffect(()=>{ Promise.all([loadJSON("healing_log"),loadJSON("diary_entries")]).then(setRaw).catch(()=>setRaw([null,null])); },[edit]);
   if(!days) return <div style={{padding:30,textAlign:"center",color:G.sft,fontSize:15}}>{t("Cargando...","Loading...")}</div>;
-  const has={all:()=>true,grat:o=>o.am.grat.length>0,evid:o=>!!o.pm.evid,learn:o=>!!(o.pm.learn||o.pm.body)};
+  const has={all:()=>true,grat:o=>o.am.grat.length>0,evid:o=>!!(o.pm.evid||o.cl?.win),night:o=>!!o.cl,learn:o=>!!(o.pm.learn||o.pm.body)};
   const L=days.filter(has[f]), n=k=>days.filter(has[k]).length, on=k=>f==="all"||f===k, year=new Date().getFullYear();
   const dl=k=>{ const d=new Date(k+"T12:00:00"), s=d.toLocaleDateString(isEn?"en-US":"es",{weekday:"long",day:"numeric",month:"long",...(d.getFullYear()!==year?{year:"numeric"}:{})}); return s.charAt(0).toUpperCase()+s.slice(1); };
   const Part=({l,children})=><div style={{marginTop:12}}><div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginBottom:3}}>{l}</div><div style={{fontSize:16,color:G.crm,lineHeight:1.6,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{children}</div></div>;
   const Mom=({ic,l,first,children})=><div style={{borderTop:first?"none":"1px solid #F0E7DB",paddingTop:first?0:14,marginTop:first?10:16}}><div style={{display:"flex",alignItems:"center",gap:8,fontSize:14,fontWeight:600,color:G.terra}}><MealIcon id={ic} size={17} color={G.terra}/>{l}</div>{children}</div>;
   return (
     <div className="fade-in">
+      {edit&&<ClarosNight day={edit} onSaveHealing={onSaveHealing} onBitacoraUpdate={onBitacoraUpdate} onComplete={()=>setEdit(null)} onCancel={()=>setEdit(null)}/>}
       {days.length>0&&<>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"15px 8px",marginBottom:16,textAlign:"center"}}>
           {[[days.length,t("días escritos","days written")],[n("grat"),t("con gratitud","with gratitude")],[n("evid"),t("con evidencia","with evidence")]].map(([v,l])=>(
             <div key={l}><div className="serif" style={{fontSize:25,color:G.crm,lineHeight:1.1}}>{v}</div><div style={{fontSize:13,color:G.sft,marginTop:4}}>{l}</div></div>))}
         </div>
         <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:16}}>
-          {[["all",t("Todo","All")],["grat",t("Gratitud","Gratitude")],["evid",t("Evidencias","Evidence")],["learn",t("Aprendizajes","Learnings")]].map(([k,l])=>(
+          {[["all",t("Todo","All")],["grat",t("Gratitud","Gratitude")],["evid",t("Evidencias","Evidence")],["learn",t("Aprendizajes","Learnings")],...(n("night")?[["night",t("Mis noches","My nights")]]:[])].map(([k,l])=>(
             <button key={k} aria-pressed={f===k} onClick={()=>{setF(k);setMax(20);}} style={{padding:"9px 10px",borderRadius:20,fontSize:14,fontWeight:f===k?600:500,cursor:"pointer",fontFamily:"inherit",
               background:f===k?G.terra:"#FFFFFF",color:f===k?"#fff":G.crm,border:`1px solid ${f===k?G.terra:"#E4D8C8"}`}}>{l}</button>))}
         </div></>}
@@ -10817,7 +10971,7 @@ function DiarioEntradas({isEn}) {
       {L.slice(0,max).map(o=>{
         const am=(on("grat")&&o.am.grat.length>0)||(f==="all"&&!!o.am.a);
         const pm=(on("evid")&&!!o.pm.evid)||(on("learn")&&!!(o.pm.learn||o.pm.body))||(f==="all"&&!!o.pm.coh);
-        const ot=f==="all"?o.other:[];
+        const ot=f==="all"?o.other:[], c=o.cl, cn=c&&(f==="all"||f==="night"||(f==="evid"&&c.win)), cf=f!=="evid", any=am||pm;
         return (
         <div key={o.k} className="card" style={{padding:"17px 18px 19px"}}>
           <h2 className="serif" style={{fontSize:19,fontWeight:500,color:G.crm,margin:0,lineHeight:1.3}}>{dl(o.k)}</h2>
@@ -10832,6 +10986,13 @@ function DiarioEntradas({isEn}) {
             {f==="all"&&o.pm.coh&&<div style={{marginTop:12,display:"flex",alignItems:"center",gap:9,flexWrap:"wrap",fontSize:14,color:G.sft}}>{t("Actué desde mi Premise","I acted from my Premise")}
               <span role="img" aria-label={t(`${o.pm.coh} de 5`,`${o.pm.coh} of 5`)} style={{display:"inline-flex",gap:4}}>{[1,2,3,4,5].map(i=><span key={i} style={{width:9,height:9,borderRadius:"50%",background:i<=o.pm.coh?G.terra:"#EADFD2"}}/>)}</span></div>}
           </Mom>}
+          {cn&&<Mom ic="supper" l={cl.start&&o.k>=cl.start?t(`Mi noche · día ${clarosN(cl.start,o.k)}`,`My night · day ${clarosN(cl.start,o.k)}`):t("Mi noche","My night")} first={!any}>
+            {cf&&(c.mood!=null||c.crav!=null)&&<div style={{fontSize:15,color:G.sft,marginTop:8,lineHeight:1.5}}>{[c.mood!=null?t("Ánimo: ","Mood: ")+CT.mood[c.mood].toLowerCase():null,c.crav!=null?t("Ganas de tomar: ","Urge to drink: ")+CT.crav[c.crav].toLowerCase():null].filter(Boolean).join(" · ")}</div>}
+            {cf&&c.feel&&<Part l={t("Lo que sentí","What I felt")}>{c.feel}</Part>}
+            {c.win&&<Part l={t("Algo bueno","Something good")}>{c.win}</Part>}
+            {cf&&c.rel&&<Part l={t("Lo que solté","What I let go of")}>{c.rel}</Part>}
+            {cf&&<button onClick={()=>setEdit(o.k)} style={{background:"none",border:"none",padding:"12px 0 2px",fontSize:15,fontWeight:600,color:G.terra,fontFamily:"inherit",cursor:"pointer"}}>{t("Editar esta noche","Edit this night")}</button>}
+          </Mom>}
           {ot.length>0&&<div style={{borderTop:am||pm?"1px solid #F0E7DB":"none",marginTop:am||pm?16:0,paddingTop:am||pm?2:0}}>{ot.map((e,i)=><Part key={i} l={diaryTr(e.q||e.labTitle,isEn)}>{diaryTr(e.text,isEn)}</Part>)}</div>}
         </div>);})}
       {L.length>max&&<button className="bgh" onClick={()=>setMax(max+30)} style={{width:"100%",padding:14,fontSize:15}}>{t(`Ver más (${L.length-max})`,`See more (${L.length-max})`)}</button>}
@@ -10839,7 +11000,7 @@ function DiarioEntradas({isEn}) {
   );
 }
 
-function BitacoraScreen({soloMinimo=false, profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
+function BitacoraScreen({soloMinimo=false, onSaveHealing, profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const today = localDateStr();
@@ -11579,7 +11740,7 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
         </div>
       </div>
       <StabBar/>
-      {subTab==="diario"?<DiarioEntradas isEn={isEn}/>:<>
+      {subTab==="diario"?<DiarioEntradas isEn={isEn} onSaveHealing={onSaveHealing} onBitacoraUpdate={onBitacoraUpdate}/>:<>
       <PatronesScreen records={records} profile={profile} isEn={isEn}/>
       <PatternStudyCard records={records} sleepLog={sleepLog} profile={profile}
         workoutLog={workoutLog} gymDay={gymDay} anthropicKey={anthropicKey}/>
@@ -23241,6 +23402,9 @@ function App() {
   };
 
   const routines = useRoutines(authUser, refreshSession);
+  const clarosApp = useClaros();
+  useEffect(()=>{ Claros.user(authUser?.userId||null, refreshSession); },[authUser?.userId]);
+  useEffect(()=>{ const f=()=>{ if(document.visibilityState!=="hidden") Claros.sync(); }; window.addEventListener("online",f); document.addEventListener("visibilitychange",f); return ()=>{ window.removeEventListener("online",f); document.removeEventListener("visibilitychange",f); }; },[]);
 
   // Reintenta todos los syncs pendientes. Se llama al recuperar conexión y al abrir la app.
   const flushPendingSync = async (user) => {
@@ -23845,7 +24009,7 @@ function App() {
   );
 
   // Morning ritual gate - only first open of the day
-  if(morningChecked && !morningDone && !loading && profile?.name && premise) {
+  if(morningChecked && !morningDone && !loading && profile?.name && premise && !(clarosApp.on && new Date().getHours()<5)) {
     return (
       <div style={{
         background: nightMode ? "#1A1210" : G.bg,
@@ -23993,7 +24157,7 @@ function App() {
 }}/>}
         {(screen==="log"||screen==="disenado")&&<LogScreen bitacoraLog={bitacoraLog} onBitacoraUpdate={setBitacoraLog} key={screen} initialView={screen==="disenado"?"carta":"log"} onShowToast={showToast} meals={meals} setMeals={setMeals} profile={profile} initialSearch={logSearchQuery} savedFoods={savedFoods} setSavedFoods={setSavedFoods} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigateBit={setScreen} anthropicKey={anthropicKey}/>}
         {screen==="gym"&&<GymScreen profile={profile} gymDay={gymDay} setGymDay={setGymDay} exPrefs={exPrefs} setExPrefs={setExPrefs} workoutLog={workoutLog} setWorkoutLog={setWorkoutLog} onNavigate={navigateTo} cyclePhase={profile?.cycleStart?getCyclePhase(profile.cycleStart, profile.cycleLength||28, 0, profile.periodDelayed):null} authUser={authUser} syncToSupabase={syncToSupabase}/>}
-        {screen==="bitacora"&&<HistorialErrorBoundary><BitacoraScreen profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/></HistorialErrorBoundary>}
+        {screen==="bitacora"&&<HistorialErrorBoundary><BitacoraScreen onSaveHealing={(hl)=>setHealingLog(hl)} profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/></HistorialErrorBoundary>}
         {screen==="sleep"&&<SleepScreen profile={profile}/>}
         {(screen==="healing"||screen==="healing_labs")&&<HistorialErrorBoundary><HealingScreen
   profile={profile}
@@ -24017,7 +24181,11 @@ function App() {
   anthropicKey={anthropicKey}
 /></HistorialErrorBoundary>}
         {screen==="morning"&&<MorningRitual profile={profile} premise={premise} healingLog={healingLog} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{const today=localDateStr();await save("morning_done:"+today,"1");setMorningDone(true);setScreen("home");}} onSaveHealing={(hl)=>{setHealingLog(hl);save("healing_log",hl);}}/>}
-        {screen==="evening"&&<EveningRitual onSaveHealing={(hl)=>setHealingLog(hl)} profile={profile} meals={meals} healingLog={healingLog} sleepLog={sleepLog} workoutLog={workoutLog} gymDay={gymDay} activeLab={activeLab} bitacoraLog={bitacoraLog} anthropicKey={anthropicKey} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{
+        {screen==="evening"&&clarosApp.on&&<ClarosNight premise={premise} onSaveHealing={(hl)=>setHealingLog(hl)} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} onBreathe={()=>{ try{localStorage.setItem("fund_open_calma","1");}catch(e){} navigateTo("healing"); }} onComplete={async()=>{
+          if(await load("evening_done:"+localDateStr())){ await save("night_mode:"+localDateStr(),"1"); setNightMode(true); }
+          setScreen("home");
+        }}/>}
+        {screen==="evening"&&!clarosApp.on&&<EveningRitual onSaveHealing={(hl)=>setHealingLog(hl)} profile={profile} meals={meals} healingLog={healingLog} sleepLog={sleepLog} workoutLog={workoutLog} gymDay={gymDay} activeLab={activeLab} bitacoraLog={bitacoraLog} anthropicKey={anthropicKey} onBitacoraUpdate={(bl)=>{setBitacoraLog(bl);save(BITACORA_KEY,bl);}} onComplete={async()=>{
           const today = localDateStr();
           await save("night_mode:"+today, "1");
           setNightMode(true);
@@ -24027,6 +24195,7 @@ function App() {
         {screen==="profile"&&(
           <div className="fi" style={{marginTop:28}}>
             <div className="serif" style={{fontSize:20,fontWeight:500,color:G.crm,marginBottom:12}}>{isEn?"Account and settings":"Cuenta y ajustes"}</div>
+            {authUser&&<ClarosSettings isEn={isEn}/>}
             {/* Cuenta Supabase */}
             <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4,marginBottom:10}}>
               <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:8}}>{isEn?"My account":"Mi cuenta"}</div>
