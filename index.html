@@ -427,6 +427,7 @@ function MasIcon({id, size=22, color="#C68B77"}) {
   if(id==="rutinas") return <RtIcon id="lista" size={size} color={color}/>;
   if(id==="logros") return (<svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>);
   if(id==="profile") return (<svg {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>);
+  if(id==="cuenta") return (<svg {...p}><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>);
   if(id==="progress") return (<svg {...p}><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>);
   if(id==="learn") return (<svg {...p}><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>);
   if(id==="supps") return (<svg {...p}><rect x="3.5" y="9" width="17" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>);
@@ -6294,7 +6295,7 @@ function LogScreen({bitacoraLog, onBitacoraUpdate, initialView="log", onShowToas
   };
 
   const analyzePlan = async() => {
-    if(!anthropicKey){setPlanAiResult({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."});return;}
+    if(!anthropicKey){setPlanAiResult({error:isEn?"No AI key. Set it up in More → Account and settings.":"Sin clave IA. Configúrala en Más → Cuenta y ajustes."});return;}
     setPlanAiLoading(true);
     const planDayType = GYM[planGymDay]?.dt || "rest";
     const avgSleep = calcAvgSleep(sleepLog||{});
@@ -8534,7 +8535,7 @@ function ProyectoSintesisCard({proj, projRegs, projColor, anthropicKey}) {
   },[]);
 
   const generate = async() => {
-    if(!anthropicKey){setSintesis({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."});return;}
+    if(!anthropicKey){setSintesis({error:isEn?"No AI key. Set it up in More → Account and settings.":"Sin clave IA. Configúrala en Más → Cuenta y ajustes."});return;}
     setLoading(true);
     const today = new Date(); const weekAgo = new Date(today); weekAgo.setDate(today.getDate()-7);
     const recentRegs = projRegs.filter(r=> new Date(r.fecha) >= weekAgo);
@@ -10397,7 +10398,7 @@ function PatternStudyCard({records, sleepLog, profile, workoutLog, gymDay, anthr
   };
 
   const generate = async () => {
-    if(!anthropicKey){ setError(isEn?"Set up your AI key in your Profile to generate the study.":"Configura tu clave IA en tu Perfil para generar el estudio."); return; }
+    if(!anthropicKey){ setError(isEn?"Set up your AI key in More → Account and settings to generate the study.":"Configura tu clave IA en Más → Cuenta y ajustes para generar el estudio."); return; }
     setLoading(true); setError(null); setConfirmRegen(false);
     try {
       const days = await gatherData();
@@ -11392,7 +11393,7 @@ function BitacoraScreen({soloMinimo=false, onSaveHealing, profile, meals, gymDay
   // ── AI ANALYSIS ─────────────────────────────────────────────────────
   const analyzeNutrition = async () => {
     if(!anthropicKey) {
-      setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to your Profile → AI key.":"Sin clave IA configurada. Ve a tu Perfil → Clave de IA."});
+      setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to More → Account and settings → AI key.":"Sin clave IA configurada. Ve a Más → Cuenta y ajustes → Clave de IA."});
       return;
     }
     setAiLoading(true);
@@ -11598,7 +11599,7 @@ REGLAS:
 Responde SOLO con este JSON válido y completo (máximo 3 insights):
 {"resumen":"2 frases: estado nutricional con números + conexión con estado físico/mental.","insights":[{"titulo":"título con números","mensaje":"2 frases conectando datos","accion":"acción específica con cantidad y momento","color":"#C68B77","tipo":"alerta"}],"prioridad":"ajuste más importante para mañana en una frase"}`;
       if(!anthropicKey) {
-        setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to your Profile → AI key to set it up.":"No hay clave IA configurada. Ve a tu Perfil → Clave de IA para configurarla."});
+        setNutriAnalysis({error:true, debug:isEn?"No AI key configured. Go to More → Account and settings → AI key to set it up.":"No hay clave IA configurada. Ve a Más → Cuenta y ajustes → Clave de IA para configurarla."});
         return;
       }
       const abortCtrl = new AbortController();
@@ -13374,7 +13375,7 @@ function LabCierreReport({lab, labMeta, labDetail, bitacoraLog, anthropicKey}) {
   },[]);
 
   const generate = async() => {
-    if(!anthropicKey){ setReport({error:isEn?"No AI key. Set it up in your Profile.":"Sin clave IA. Configúrala en tu Perfil."}); return; }
+    if(!anthropicKey){ setReport({error:isEn?"No AI key. Set it up in More → Account and settings.":"Sin clave IA. Configúrala en Más → Cuenta y ajustes."}); return; }
     setLoading(true);
 
     // Get lab date range
@@ -16677,7 +16678,7 @@ Responde SOLO con JSON válido sin markdown:
     setReordered(false);
     const key = await load("anthropic_key");
     if(!key) {
-      setOrderAnalysis({error:true, msg:isEn?"No AI key. Go to your Profile → AI key.":"Sin clave de IA. Ve a tu Perfil → Clave de IA."});
+      setOrderAnalysis({error:true, msg:isEn?"No AI key. Go to More → Account and settings → AI key.":"Sin clave de IA. Ve a Más → Cuenta y ajustes → Clave de IA."});
       setOrderLoading(false); return;
     }
     const lista = ejercicios.map((e,i)=>`${i+1}. ${e.nombre}`).join("\n");
@@ -22532,7 +22533,7 @@ Responde SOLO la afirmación, sin comillas ni explicación.`;
 }
 
 
-// ─── CAMBIAR CONTRASEÑA (desde Perfil → Mi cuenta) ─────────────────────────────
+// ─── CAMBIAR CONTRASEÑA (desde Más → Cuenta y ajustes) ─────────────────────────────
 function ChangePasswordBox({authUser, isEn, onToken, onDone}) {
   const [open, setOpen] = useState(false);
   const [p1, setP1] = useState("");
@@ -23764,7 +23765,7 @@ function App() {
           if(!offline && !warned) {
             try { localStorage.setItem(warnKey,"1"); } catch(e) {}
             showToast(sbReason==="auth"
-              ? (en ? "Your cloud session expired. Your data is safe on this phone. To sync again: Profile → Sign out → Sign in." : "Tu sesión en la nube venció. Tus datos están seguros en este celular. Para volver a sincronizar: Perfil → Cerrar sesión → Iniciar sesión.")
+              ? (en ? "Your cloud session expired. Your data is safe on this phone. To sync again: More → Account and settings → Sign out → Sign in." : "Tu sesión en la nube venció. Tus datos están seguros en este celular. Para volver a sincronizar: Más → Cuenta y ajustes → Cerrar sesión → Iniciar sesión.")
               : (en ? "Couldn't reach the cloud right now. Your data is saved on this phone and will sync later." : "No se pudo conectar con la nube ahora. Tus datos están guardados en este celular y se sincronizan después."));
           }
         }
@@ -24248,10 +24249,10 @@ function App() {
           setScreen("home");
         }}/>}
         {screen==="profile"&&<ProfileScreen profile={profile} onSave={saveProfile} sleepLog={sleepLog} authUser={authUser} syncToSupabase={syncToSupabase}/>}
-        {screen==="profile"&&(
-          <div className="fi" style={{marginTop:28}}>
-            <div className="serif" style={{fontSize:20,fontWeight:500,color:G.crm,marginBottom:12}}>{isEn?"Account and settings":"Cuenta y ajustes"}</div>
-            {authUser&&<ClarosSettings isEn={isEn}/>}
+        {screen==="cuenta"&&(
+          <div className="fi">
+            <button onClick={()=>setScreen("mas")} style={{background:"none",border:"none",padding:"4px 0 10px",fontSize:15,color:G.terra,fontFamily:"inherit",cursor:"pointer"}}>‹ {isEn?"More":"Más"}</button>
+            <h1 className="serif" style={{fontSize:26,fontWeight:500,color:G.crm,margin:"0 0 16px"}}>{isEn?"Account and settings":"Cuenta y ajustes"}</h1>
             {/* Cuenta Supabase */}
             <div style={{background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,padding:"16px",marginTop:4,marginBottom:10}}>
               <div style={{fontSize:11,color:G.sft,fontWeight:600,letterSpacing:"0.12em",textTransform:"uppercase",marginBottom:8}}>{isEn?"My account":"Mi cuenta"}</div>
@@ -24355,6 +24356,7 @@ function App() {
                 {isEn?"Save key":"Guardar clave"}
               </button>
             </div>
+            {authUser&&<ClarosSettings isEn={isEn}/>}
           </div>
         )}
         {SUPPS_ON&&screen==="supps"&&<SuppsOnlyScreen profile={profile}/>}
@@ -24382,11 +24384,11 @@ function App() {
             {(isEn ? [
               {title:"Progress",sub:"Weight, measures, photos and badges",screen:"progress"},
               {title:"Learn",sub:`Science without the noise — ${LEARN_ARTICLES_EN.length} articles`,screen:"learn"},
-              {title:"Account and settings",sub:"Password, backup and AI key. They're in your profile.",screen:"profile"},
+              {title:"Account and settings",sub:"Password, backup and AI key",screen:"cuenta"},
             ] : [
               {title:"Progreso",sub:"Peso, medidas, fotos y logros",screen:"progress"},
               {title:"Aprende",sub:`Ciencia sin ruido — ${LEARN_ARTICLES.length} artículos`,screen:"learn"},
-              {title:"Cuenta y ajustes",sub:"Contraseña, respaldo y clave de IA. Están en tu perfil.",screen:"profile"},
+              {title:"Cuenta y ajustes",sub:"Contraseña, respaldo y clave de IA",screen:"cuenta"},
             ]).map(item=>(
               <button key={item.screen} onClick={()=>setScreen(item.screen)}
                 style={{width:"100%",background:"#FFFFFF",border:"1px solid #ECE3D6",borderRadius:16,
