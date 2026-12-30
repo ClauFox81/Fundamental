@@ -5730,7 +5730,7 @@ function LabHomeCard({activeLab, labCompletions, meals, onMarkLabAction, onNavig
 }
 
 const LAB_TITLES_EN_FALLBACK = {1:"The substrate of control",2:"Myelin and your Premise",3:"Serotonin and the loop",4:"The vagus nerve and boundaries",5:"The pact and dopamine",6:"Testosterone and brave action",7:"GABA and identity transition",8:"The sovereign cycle"};
-function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, authUser, showToast, meals, gymDay, streak, onNavigate, healingLog, premise, workoutLog, sleepLog, bitacoraLog, activeLab, labCompletions, onMarkLabAction, nightMode, anthropicKey}) {
+function HomeScreen({onBitacoraUpdate, routines, profile, setProfile, saveData, syncToSupabase, authUser, showToast, meals, gymDay, streak, onNavigate, healingLog, premise, workoutLog, sleepLog, bitacoraLog, activeLab, labCompletions, onMarkLabAction, nightMode, anthropicKey}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const [beliefDismissed, setBeliefDismissed] = React.useState(()=>{
@@ -5937,6 +5937,7 @@ function HomeScreen({routines, profile, setProfile, saveData, syncToSupabase, au
     <div className="fu">
 
       <FirstStepsCard isEn={isEn} meals={meals} premise={premise} routines={routines} onNavigate={onNavigate}/>
+      <MealFeelCard isEn={isEn} meals={meals} bitacoraLog={bitacoraLog} onUpdate={onBitacoraUpdate}/>
 
       {!beliefDismissed && (
         <div style={{background:"linear-gradient(135deg,#1A1410,#2A1E14)",borderRadius:20,
@@ -6194,7 +6195,7 @@ function SegViews({opts, value, onPick}) {
   );
 }
 
-function LogScreen({initialView="log", onShowToast, meals, setMeals, profile, savedFoods, setSavedFoods, gymDay, onNavigateBit, initialSearch="", workoutLog, sleepLog, anthropicKey}) {
+function LogScreen({bitacoraLog, onBitacoraUpdate, initialView="log", onShowToast, meals, setMeals, profile, savedFoods, setSavedFoods, gymDay, onNavigateBit, initialSearch="", workoutLog, sleepLog, anthropicKey}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const isGymDay = (gymDay && gymDay !== "D" && gymDay !== "DA") || 
@@ -6793,6 +6794,7 @@ Responde en modo PROACTIVO — qué ajustar ANTES de que pase. Sin markdown, sol
         {/* LOG VIEW */}
         {view==="log"&&(
           <div className="fi">
+            <MealFeelCard isEn={isEn} meals={meals} bitacoraLog={bitacoraLog} onUpdate={onBitacoraUpdate}/>
             {slotOrder.map((slotId, slotIdx)=>{
               const meal=MEAL_CFG_GYM.find(m=>m.id===slotId); if(!meal) return null;
               const mf=meals[meal.id]||[], mt=mf.reduce((a,f)=>({p:a.p+f.protein,c:a.c+f.carbs,f:a.f+f.fat,k:a.k+f.calories}),{p:0,c:0,f:0,k:0});
@@ -10383,6 +10385,8 @@ function PatternStudyCard({records, sleepLog, profile, workoutLog, gymDay, anthr
         digestion: rec?.digestion || null,
         estres: rec?.estres ?? null,
         energia: rec?.energia ?? null,
+        animoManana: rec?.morning?.energiaTags || [],
+        comoQuedoTrasCadaComida: rec?.feel || null,
         comidas: foods,
         macros: mealTotals,
         notas: rec?.notas ? rec.notas.slice(0,200) : null,
@@ -10462,7 +10466,7 @@ Responde SOLO con JSON válido:
         marginBottom:(study&&!psOpen)?0:(study?12:6),cursor:study?"pointer":"default"}}>
         <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",
           textTransform:"uppercase",fontWeight:600}}>
-          {isEn?"Pattern study":"Estudio de patrones"}
+          {isEn?"Pattern study with AI":"Estudio con IA"}
         </div>
         {study && <span style={{display:"flex",alignItems:"center",gap:8,fontSize:12,color:G.sft}}>
           {fmtDate(study.date)} · {study.daysAnalyzed} {isEn?"days":"días"}
@@ -10650,6 +10654,119 @@ function OutOfRoutineMarker({records, setRecords}) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── ¿CÓMO TE DEJÓ LA COMIDA? ─────────────────────────────────────
+// Un toque por comida. Se guarda en la bitácora del día: bitacora[fecha].feel = {lunch:"energia"}
+const FEEL_SLOTS=[["breakfast",7*60],["lunch",11*60+30],["dinner",14*60]];
+const FEEL_OPTS=[["energia","Con energía","Energised"],["normal","Normal","Normal"],["sueno","Con sueño","Sleepy"],["hambre","Con hambre","Hungry"]];
+const feelMeal=(id,isEn)=>({breakfast:isEn?"breakfast":"el desayuno",lunch:isEn?"lunch":"el almuerzo",dinner:isEn?"your meal":"la comida"})[id];
+function MealFeelCard({isEn, meals, bitacoraLog, onUpdate}) {
+  const [times,setTimes]=useState({}), [,tick]=useState(0), [last,setLast]=useState(null), [saved,setSaved]=useState(null);
+  const day=localDateStr(), feel={...(bitacoraLog?.[day]?.feel||{}),...(saved||{})};
+  useEffect(()=>{ loadJSON("meal_times:"+day).then(d=>{ if(d) setTimes(d); }); const i=setInterval(()=>tick(n=>n+1),60000); return ()=>clearInterval(i); },[]);
+  const now=new Date().getHours()*60+new Date().getMinutes();
+  const snooze=id=>{ try{ return +localStorage.getItem("fund_feel_wait:"+day+":"+id)||0; }catch(e){ return 0; } };
+  const at=([id,def])=>{ const m=/(\d{1,2}):(\d{2})/.exec(times[id]||""); return m?(+m[1])*60+(+m[2]):def; };
+  const due=FEEL_SLOTS.filter(s=>(meals?.[s[0]]||[]).length>0&&!feel[s[0]]&&now>=at(s)+45&&Date.now()>=snooze(s[0])).sort((a,b)=>at(b)-at(a));
+  const put=async(id,v)=>{
+    setSaved(o=>({...(o||{}),[id]:v})); setLast(v?id:null);
+    const fresh=(await loadJSON(BITACORA_KEY))||{}, rec=fresh[day]||{}, f={...(rec.feel||{})}; if(v) f[id]=v; else delete f[id];
+    const nl={...fresh,[day]:{...rec,feel:f}}; await save(BITACORA_KEY,nl); if(onUpdate) onUpdate(nl);
+  };
+  const wait=id=>{ try{ localStorage.setItem("fund_feel_wait:"+day+":"+id,String(Date.now()+3600000)); }catch(e){} tick(n=>n+1); };
+  const done=last&&feel[last]?<div role="status" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,fontSize:15,color:G.sft,padding:due.length?"0 0 12px":0,marginBottom:due.length?12:0,borderBottom:due.length?"1px solid #F0E7DB":"none"}}>
+    <span>{isEn?`Noted: ${feelMeal(last,true)}, ${FEEL_OPTS.find(o=>o[0]===feel[last])[2].toLowerCase()}`:`Anotado: ${feelMeal(last)}, ${FEEL_OPTS.find(o=>o[0]===feel[last])[1].toLowerCase()}`}</span>
+    <button onClick={()=>put(last,null)} style={{background:"none",border:"none",color:G.terra,fontSize:15,fontWeight:600,padding:"8px 4px",cursor:"pointer",fontFamily:"inherit"}}>{isEn?"Change":"Cambiar"}</button></div>:null;
+  if(!due.length&&!done) return null;
+  const id=due[0]?.[0];
+  return (
+    <div className="card" style={{padding:"16px"}}>
+      {done}
+      {id&&<>
+        <h2 className="serif" style={{fontSize:20,fontWeight:500,color:G.crm,margin:"0 0 12px",lineHeight:1.25}}>{isEn?`How did ${feelMeal(id,true)} leave you?`:`¿Cómo te dejó ${feelMeal(id)}?`}</h2>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
+          {FEEL_OPTS.map(([v,es,en])=><button key={v} onClick={()=>put(id,v)} style={{minHeight:48,background:"#FFFFFF",border:"1.5px solid #E4D8C8",borderRadius:14,fontSize:16,fontWeight:500,color:G.crm,cursor:"pointer",fontFamily:"inherit"}}>{isEn?en:es}</button>)}
+        </div>
+        <button onClick={()=>wait(id)} style={{display:"block",margin:"8px auto -6px",background:"none",border:"none",color:G.sft,fontSize:14,padding:"9px 14px",cursor:"pointer",fontFamily:"inherit"}}>{isEn?"I haven't eaten it yet":"Todavía no lo he comido"}</button>
+      </>}
+    </div>
+  );
+}
+
+// ─── TUS PATRONES: los cuenta la app con los registros, sin IA ────
+function fisher2(a,n,b,m) { // probabilidad de una diferencia así de grande por puro azar
+  const lf=[0]; for(let i=1;i<=n+m;i++) lf[i]=lf[i-1]+Math.log(i);
+  const K=a+b, C=(x,y)=>lf[x]-lf[y]-lf[x-y], P=x=>Math.exp(C(n,x)+C(m,K-x)-C(n+m,K));
+  const p0=P(a); let s=0; for(let x=Math.max(0,K-m);x<=Math.min(n,K);x++){ const p=P(x); if(p<=p0*1.0000001) s+=p; } return s;
+}
+function readFoodDays() {
+  const out={};
+  try { for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!k||!/^fund_log:\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    let m; try{ m=JSON.parse(localStorage.getItem(k)); }catch(e){ continue; } if(!m||typeof m!=="object") continue;
+    const S={}; Object.entries(m).forEach(([id,a])=>{ if(!Array.isArray(a)||!a.length) return;
+      S[id]=a.reduce((o,f)=>({p:o.p+(+(f.protein??f.p)||0),k:o.k+(+(f.calories??f.k)||0),fi:o.fi+(+(f.fiber??f.fi)||0)}),{p:0,k:0,fi:0}); });
+    const T=Object.values(S).reduce((o,f)=>({p:o.p+f.p,k:o.k+f.k,fi:o.fi+f.fi}),{p:0,k:0,fi:0});
+    if(Object.keys(S).length) out[k.slice(9)]={S,T,n:Object.keys(S).length}; } } catch(e){}
+  return out;
+}
+function computePatterns(records, foods, tgt, isEn) {
+  const t=(es,en)=>isEn?en:es, POS=["energizada","clara","calmada"], NEG=["cansada","ansiosa","pesada"];
+  const next=d=>{ const x=new Date(d+"T12:00:00"); x.setDate(x.getDate()+1); return localDateStr(x); };
+  const sl=r=>r?.morning?.sueno||r?.sueno||null, mood=r=>{ const g=r?.morning?.energiaTags||[]; if(!g.length) return null; return g.filter(x=>POS.includes(x)).length>g.filter(x=>NEG.includes(x)).length; };
+  const R=Object.entries(records||{}).filter(([d,r])=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&r&&!r.fueraDeRutina);
+  const by=Object.fromEntries(R), today=localDateStr(), out=[];
+  const add=(id,group,pairs,min,title,yes,no,result)=>{ const A=pairs.filter(x=>x[0]), B=pairs.filter(x=>!x[0]), a=A.filter(x=>x[1]).length, b=B.filter(x=>x[1]).length;
+    const o={id,group,title,yes,no,result,a,n:A.length,b,m:B.length,min}; const lack=Math.max(0,min-A.length)+Math.max(0,min-B.length);
+    if(lack>0) o.state="wait", o.lack=lack; else { const d=a/A.length-b/B.length, p=fisher2(a,A.length,b,B.length); o.d=d; o.state=Math.abs(d)>=.15&&p<.05&&A.length+B.length>=20?"clear":Math.abs(d)>=.2&&p<.2?"hint":"none"; }
+    out.push(o); };
+  // 1. sueño → ánimo de la mañana
+  add("sleep_mood","mood",R.filter(([,r])=>sl(r)&&mood(r)!==null).map(([,r])=>[sl(r)==="bien",mood(r)]),6,t("Tu sueño y tu ánimo al despertar","Your sleep and your mood on waking"),t("Dormiste bien","You slept well"),t("No dormiste bien","You didn't sleep well"),t("Amaneciste con buen ánimo","You woke up in a good mood"));
+  // 2. cada comida → cómo te dejó
+  const M=[]; R.forEach(([d,r])=>{ Object.entries(r.feel||{}).forEach(([id,v])=>{ const f=foods[d]?.S?.[id]; if(f&&f.k>=100) M.push([f,v]); }); });
+  const E=x=>x[1]==="energia", res=t("Quedaste con energía","You were left energised");
+  add("meal_prot","meal",M.map(x=>[x[0].p>=25,E(x)]),6,t("La proteína de cada comida y tu energía","The protein in each meal and your energy"),t("Con 25 g o más","With 25 g or more"),t("Con menos de 25 g","With under 25 g"),res);
+  add("meal_fiber","meal",M.map(x=>[x[0].fi>=7,E(x)]),6,t("La fibra de cada comida y tu energía","The fibre in each meal and your energy"),t("Con 7 g o más","With 7 g or more"),t("Con menos de 7 g","With under 7 g"),res);
+  const ks=M.map(x=>x[0].k).sort((a,b)=>a-b), km=ks.length?Math.round(ks[Math.floor(ks.length/2)]/10)*10:400;
+  add("meal_size","meal",M.map(x=>[x[0].k>=km,x[1]==="sueno"]),6,t("El tamaño de la comida y el sueño de después","The size of the meal and feeling sleepy after"),t(`Comidas de ${km} kcal o más`,`Meals of ${km} kcal or more`),t("Comidas más pequeñas","Smaller meals"),t("Quedaste con sueño","You were left sleepy"));
+  // 3. lo que comiste en el día → cómo dormiste
+  const N=Object.entries(foods).filter(([d,f])=>d<today&&f.n>=3&&f.T.k>=900&&!by[d]?.fueraDeRutina&&sl(by[next(d)])).map(([d,f])=>[f,sl(by[next(d)])==="bien"]);
+  const slept=t("Dormiste bien esa noche","You slept well that night");
+  add("day_prot","sleep",N.map(x=>[x[0].T.p>=tgt.protein*.9,x[1]]),8,t("Tu proteína del día y cómo dormiste","Your protein for the day and how you slept"),t("Llegaste a tu proteína","You hit your protein"),t("No llegaste","You didn't"),slept);
+  add("day_fiber","sleep",N.map(x=>[x[0].T.fi>=(tgt.fiber||25)*.85,x[1]]),8,t("Tu fibra del día y cómo dormiste","Your fibre for the day and how you slept"),t("Llegaste a tu fibra","You hit your fibre"),t("No llegaste","You didn't"),slept);
+  const sk=N.map(x=>x[0].S.supper?.k||0).sort((a,b)=>a-b), sm=sk.length?Math.round(sk[Math.floor(sk.length/2)]/10)*10:400;
+  add("supper","sleep",N.map(x=>[(x[0].S.supper?.k||0)>=sm,x[1]]),8,t("El tamaño de tu cena y cómo dormiste","The size of your dinner and how you slept"),t(`Cenas de ${sm} kcal o más`,`Dinners of ${sm} kcal or more`),t("Cenas más pequeñas","Smaller dinners"),slept);
+  return {list:out, meals:M.length};
+}
+function PatronesScreen({records, profile, isEn}) {
+  const t=(es,en)=>isEn?en:es;
+  const {list,meals}=React.useMemo(()=>computePatterns(records,readFoodDays(),calcTargets(profile,"rest",7.5),isEn),[records,profile,isEn]);
+  const seen=list.filter(x=>x.state==="clear"||x.state==="hint").sort((a,b)=>(a.state==="clear"?0:1)-(b.state==="clear"?0:1)), none=list.filter(x=>x.state==="none"), wait=list.filter(x=>x.state==="wait");
+  const Bar=({l,a,n,strong})=>{ const p=Math.round(100*a/n); return <div style={{marginTop:12}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,marginBottom:6}}><span style={{fontSize:15,color:G.crm}}>{l}</span><span style={{fontSize:15,color:G.crm,fontWeight:600,whiteSpace:"nowrap"}}>{t(`${a} de ${n}`,`${a} of ${n}`)}</span></div>
+    <div style={{height:9,borderRadius:5,background:"#F0E7DB",overflow:"hidden"}} aria-hidden="true"><div style={{height:"100%",width:p+"%",borderRadius:5,background:strong?G.terra:"#CDB9A6"}}/></div></div>; };
+  const H=({children})=><h2 className="serif" style={{fontSize:20,fontWeight:500,color:G.crm,margin:"24px 0 10px"}}>{children}</h2>;
+  return (
+    <div className="fade-in">
+      <p style={{fontSize:16,color:G.sft,lineHeight:1.55,margin:"0 0 14px"}}>{t("Aquí cruzamos lo que comes con cómo te sientes y cómo duermes. Son cuentas de tus propios días.","Here we cross what you eat with how you feel and how you sleep. These are counts of your own days.")}</p>
+      {seen.length>0&&<H>{t("Lo que ya se ve","What we can already see")}</H>}
+      {seen.map(x=><div key={x.id} className="card" style={{padding:"17px 18px 19px"}}>
+        <div style={{fontSize:14,fontWeight:600,color:x.state==="clear"?"#4F7355":"#96661F",marginBottom:4}}>{x.state==="clear"?t("Se repite claramente","A clear pattern"):t("Primera pista, falta confirmarla","An early hint, not confirmed yet")}</div>
+        <h3 style={{fontSize:17,fontWeight:600,color:G.crm,margin:0,lineHeight:1.35}}>{x.title}</h3>
+        <div style={{fontSize:15,color:G.sft,marginTop:6}}>{x.result}:</div>
+        <Bar l={x.yes} a={x.a} n={x.n} strong={x.d>0}/><Bar l={x.no} a={x.b} n={x.m} strong={x.d<0}/>
+      </div>)}
+      {wait.length>0&&<><H>{t("Lo que estamos averiguando","What we're finding out")}</H>
+        <div className="card" style={{padding:"4px 18px"}}>{wait.map((x,i)=>{ const got=Math.min(x.n,x.min)+Math.min(x.m,x.min); return <div key={x.id} style={{padding:"14px 0",borderTop:i?"1px solid #F0E7DB":"none"}}>
+          <div style={{fontSize:16,color:G.crm,lineHeight:1.4}}>{x.title}</div>
+          <div style={{fontSize:14,color:G.sft,marginTop:4,lineHeight:1.45}}>{x.group==="meal"?(meals<x.min*2?t(`Llevas ${meals} ${meals===1?"comida respondida":"comidas respondidas"}. Hacen falta al menos ${x.min*2}.`,`${meals} ${meals===1?"meal":"meals"} answered so far. At least ${x.min*2} are needed.`):t(`Falta comparar más comidas: ${x.n<x.min?x.yes.toLowerCase():x.no.toLowerCase()}.`,`More meals to compare are needed: ${x.n<x.min?x.yes.toLowerCase():x.no.toLowerCase()}.`)):t(`Vamos en ${got} de ${x.min*2} días.`,`${got} of ${x.min*2} days so far.`)}</div>
+          <div style={{height:6,borderRadius:3,background:"#F0E7DB",overflow:"hidden",marginTop:8}} aria-hidden="true"><div style={{height:"100%",width:(100*(x.group==="meal"&&meals<x.min*2?meals:got)/(x.min*2))+"%",background:"#CDB9A6",borderRadius:3}}/></div></div>; })}</div>
+        {wait.some(x=>x.group==="meal")&&<p style={{fontSize:15,color:G.sft,lineHeight:1.55,margin:"2px 2px 0"}}>{t("Para avanzar, responde “¿Cómo te dejó el almuerzo?” cuando aparezca en Inicio o en Comida.","To move forward, answer “How did lunch leave you?” when it appears on Home or in Food.")}</p>}</>}
+      {none.length>0&&<><H>{t("Por ahora, sin diferencia","No difference for now")}</H>
+        <div className="card" style={{padding:"4px 18px"}}>{none.map((x,i)=><div key={x.id} style={{padding:"14px 0",borderTop:i?"1px solid #F0E7DB":"none"}}><div style={{fontSize:16,color:G.crm,lineHeight:1.4}}>{x.title}</div>
+          <div style={{fontSize:14,color:G.sft,marginTop:4,lineHeight:1.5}}>{x.yes}: {t(`${x.a} de ${x.n}`,`${x.a} of ${x.n}`)}. {x.no}: {t(`${x.b} de ${x.m}`,`${x.b} of ${x.m}`)}.</div></div>)}</div></>}
+      <p style={{fontSize:14,color:G.sft,lineHeight:1.55,margin:"16px 2px 20px"}}>{t("Que dos cosas pasen juntas no prueba que una cause la otra. También cuentan el estrés, el ciclo y lo que estés viviendo.","Two things happening together doesn't prove that one causes the other. Stress, your cycle and what you're living through count too.")}</p>
     </div>
   );
 }
@@ -11444,15 +11561,15 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
   const StabBar = () => (
     <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
       {(isEn
-        ? [["dia","My day"],["diario","Diary"]]
-        : [["dia","Mi día"],["diario","Diario"]]
+        ? [["dia","My day"],["diario","Diary"],["patrones","Patterns"]]
+        : [["dia","Mi día"],["diario","Diario"],["patrones","Patrones"]]
       ).map(([v,l])=>(
         <button key={v} className={subTab===v?"on":""} onClick={()=>setSubTab(v)}>{l}</button>
       ))}
     </div>
   );
 
-  if(subTab==="diario") return (
+  if(subTab==="diario"||subTab==="patrones") return (
     <div className="fi">
       {/* ── HEADER ── */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
@@ -11462,7 +11579,11 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
         </div>
       </div>
       <StabBar/>
-      <DiarioEntradas isEn={isEn}/>
+      {subTab==="diario"?<DiarioEntradas isEn={isEn}/>:<>
+      <PatronesScreen records={records} profile={profile} isEn={isEn}/>
+      <PatternStudyCard records={records} sleepLog={sleepLog} profile={profile}
+        workoutLog={workoutLog} gymDay={gymDay} anthropicKey={anthropicKey}/>
+      </>}
     </div>
   );
 
@@ -12094,9 +12215,6 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
           </div>
         )}
 
-      {/* ── ESTUDIO DE PATRONES ── */}
-      <PatternStudyCard records={records} sleepLog={sleepLog} profile={profile}
-        workoutLog={workoutLog} gymDay={gymDay} anthropicKey={anthropicKey}/>
       <OutOfRoutineMarker records={records} setRecords={setRecords}/>
 
       {/* ── HISTORIAL CARDS ── */}
@@ -23863,7 +23981,7 @@ function App() {
       {/* Content */}
       <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 90px"}}>
         {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast} minimo={<BitacoraScreen soloMinimo profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/>}/></HistorialErrorBoundary>}
-        {screen==="home"&&<HomeScreen routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
+        {screen==="home"&&<HomeScreen onBitacoraUpdate={setBitacoraLog} routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
   if(!activeLab) return;
   const today = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
   const completedDays = activeLab.completedDays || [];
@@ -23873,7 +23991,7 @@ function App() {
   setActiveLab(updated);
   await save("active_lab", updated);
 }}/>}
-        {(screen==="log"||screen==="disenado")&&<LogScreen key={screen} initialView={screen==="disenado"?"carta":"log"} onShowToast={showToast} meals={meals} setMeals={setMeals} profile={profile} initialSearch={logSearchQuery} savedFoods={savedFoods} setSavedFoods={setSavedFoods} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigateBit={setScreen} anthropicKey={anthropicKey}/>}
+        {(screen==="log"||screen==="disenado")&&<LogScreen bitacoraLog={bitacoraLog} onBitacoraUpdate={setBitacoraLog} key={screen} initialView={screen==="disenado"?"carta":"log"} onShowToast={showToast} meals={meals} setMeals={setMeals} profile={profile} initialSearch={logSearchQuery} savedFoods={savedFoods} setSavedFoods={setSavedFoods} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigateBit={setScreen} anthropicKey={anthropicKey}/>}
         {screen==="gym"&&<GymScreen profile={profile} gymDay={gymDay} setGymDay={setGymDay} exPrefs={exPrefs} setExPrefs={setExPrefs} workoutLog={workoutLog} setWorkoutLog={setWorkoutLog} onNavigate={navigateTo} cyclePhase={profile?.cycleStart?getCyclePhase(profile.cycleStart, profile.cycleLength||28, 0, profile.periodDelayed):null} authUser={authUser} syncToSupabase={syncToSupabase}/>}
         {screen==="bitacora"&&<HistorialErrorBoundary><BitacoraScreen profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/></HistorialErrorBoundary>}
         {screen==="sleep"&&<SleepScreen profile={profile}/>}
