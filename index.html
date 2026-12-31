@@ -11213,7 +11213,7 @@ function DiarioEntradas({isEn, onSaveHealing, onBitacoraUpdate}) {
   );
 }
 
-function BitacoraScreen({soloMinimo=false, onSaveHealing, profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
+function BitacoraScreen({onSaveHealing, profile, meals, gymDay, workoutLog, sleepLog, onNavigate, onBitacoraUpdate, anthropicKey, bitacoraLog:bitacoraLogProp, premise}) {
   const lang = (()=>{ try { return localStorage.getItem("fund_lang") || "es"; } catch(e){ return "es"; } })();
   const isEn = lang === "en";
   const today = localDateStr();
@@ -11228,131 +11228,7 @@ function BitacoraScreen({soloMinimo=false, onSaveHealing, profile, meals, gymDay
   const [followupError, setFollowupError] = useState(false);
   const [followupLoading, setFollowupLoading] = useState(false);
 
-  // ── Constancia · Tu mínimo — micro-compromiso diario ─────────────────
-  const [subTab, setSubTab] = useState(soloMinimo?"constancia":"dia");
-  const [minimos, setMinimos] = useState(null); // null = aún cargando; array de {id,text,createdAt,log,lastReviewedAt}
-  const minimoText = minimos===null ? null : (minimos[0]?.text ?? "");
-  const [minimoDraft, setMinimoDraft] = useState("");
-
-  useEffect(()=>{
-    (async()=>{
-      let list = await loadJSON("constancia_minimos");
-      if(!list) {
-        // Migración desde el modelo anterior (un solo mínimo)
-        const oldM = await loadJSON("constancia_minimo");
-        const oldLog = await loadJSON("constancia_minimo_log");
-        list = oldM?.text ? [{id:1, text:oldM.text, createdAt:oldM.createdAt||today, log:oldLog||{}, lastReviewedAt:null}] : [];
-        if(list.length) await save("constancia_minimos", list);
-      }
-      setMinimos(list);
-    })();
-  },[]);
-
-  const saveMinimos = async(list) => { await save("constancia_minimos", list); setMinimos(list); };
-
-  const toggleMinimoToday = async(id) => {
-    const list = minimos.map(m=>{
-      if(m.id!==id) return m;
-      const log = {...m.log};
-      if(log[today]) delete log[today]; else log[today] = true;
-      return {...m, log};
-    });
-    await saveMinimos(list);
-  };
-
-  const addMinimoNuevo = async(text) => {
-    const t = text.trim();
-    if(!t) return;
-    const nuevo = {id:Date.now(), text:t, createdAt:today, log:{}, lastReviewedAt:null};
-    await saveMinimos([...(minimos||[]), nuevo]);
-    setMinimoDraft(""); setShowAddMinimo(false);
-  };
-
-  const dismissReview = async(id) => {
-    await saveMinimos(minimos.map(m=>m.id===id?{...m, lastReviewedAt:today}:m));
-  };
-
-  const redefineMinimo = async(id, newText) => {
-    const t = newText.trim();
-    if(!t) return;
-    const list = minimos.map(m=>{
-      if(m.id!==id) return m;
-      return {...m, text:t, createdAt:today, log:{}, lastReviewedAt:null};
-    });
-    await saveMinimos(list);
-    setRedefiningId(null); setRedefineDraft("");
-  };
-
-  const deleteMinimo = async(id) => {
-    if(!window.confirm(uiEn()?"Delete this minimum? You'll lose its history.":"¿Borrar este mínimo? Se pierde su historial.")) return;
-    await saveMinimos(minimos.filter(m=>m.id!==id));
-    if(redefiningId===id){ setRedefiningId(null); setRedefineDraft(""); }
-  };
-
-  const minimoDoneToday = !!minimos?.[0]?.log?.[today];
-  const minimoTotalDays = Object.values(minimos?.[0]?.log||{}).filter(Boolean).length;
-
-  const [showAddMinimo, setShowAddMinimo] = useState(false);
-  const [redefiningId, setRedefiningId] = useState(null);
-  const [redefineDraft, setRedefineDraft] = useState("");
-
-  // ── Reconexión — detecta un vacío sin castigar, invita a volver ──────
-  const lastMinimoDate = Object.keys(minimos?.[0]?.log||{}).filter(d=>minimos[0].log[d]).sort().pop() || null;
-  const daysSinceLastMinimo = lastMinimoDate
-    ? Math.floor((new Date(today+"T00:00:00") - new Date(lastMinimoDate+"T00:00:00")) / 86400000)
-    : null;
-  const showReconexion = minimoText && lastMinimoDate && daysSinceLastMinimo >= 2 && !minimoDoneToday;
-  const reconexionMsg = daysSinceLastMinimo >= 7
-    ? (isEn ? "Time has passed. There's no streak to fix — just a new day to start again." : "Ha pasado tiempo. No hay racha que reparar — solo un día nuevo para empezar de nuevo.")
-    : (isEn ? "It's been a few days since you checked it off. That's okay. Today's a good day to pick it back up." : "Llevas unos días sin marcarlo. Pasa. Hoy es un buen día para retomar.");
-
-  // ── Identidad — reafirmación diaria, separada de la acción de "Tu mínimo" ──
-  const [identidadLog, setIdentidadLog] = useState({});
-  useEffect(()=>{ loadJSON("constancia_identidad_log").then(v=>setIdentidadLog(v||{})); },[]);
-  const identidadDoneToday = !!identidadLog[today];
-  const toggleIdentidadToday = async() => {
-    const newLog = {...identidadLog};
-    if(newLog[today]) delete newLog[today];
-    else newLog[today] = true;
-    await save("constancia_identidad_log", newLog);
-    setIdentidadLog(newLog);
-  };
-
-  // ── Intenciones si→entonces ───────────────────────────────────────
-  const [intenciones, setIntenciones] = useState(null); // null = cargando
-  const [nuevoTrigger, setNuevoTrigger] = useState("");
-  const [nuevaAccion, setNuevaAccion] = useState("");
-  useEffect(()=>{ loadJSON("constancia_intenciones").then(v=>setIntenciones(v||[])); },[]);
-  const addIntencion = async() => {
-    const trigger = nuevoTrigger.trim(), accion = nuevaAccion.trim();
-    if(!trigger || !accion) return;
-    const nueva = {id:Date.now(), trigger, accion};
-    const updated = [...(intenciones||[]), nueva];
-    await save("constancia_intenciones", updated);
-    setIntenciones(updated);
-    setNuevoTrigger(""); setNuevaAccion("");
-  };
-  const removeIntencion = async(id) => {
-    const updated = (intenciones||[]).filter(i=>i.id!==id);
-    await save("constancia_intenciones", updated);
-    setIntenciones(updated);
-  };
-
-  // ── Ancla de placer — temptation bundling ─────────────────────────
-  const [anclaText, setAnclaText] = useState(null); // null = cargando
-  const [editingAncla, setEditingAncla] = useState(false);
-  const [anclaDraft, setAnclaDraft] = useState("");
-  useEffect(()=>{
-    loadJSON("constancia_ancla").then(v=>{ setAnclaText(v?.text||""); setAnclaDraft(v?.text||""); });
-  },[]);
-  const saveAncla = async() => {
-    const t = anclaDraft.trim();
-    if(!t) return;
-    await save("constancia_ancla", {text:t});
-    setAnclaText(t);
-    setEditingAncla(false);
-  };
-
+  const [subTab, setSubTab] = useState("dia");
   // Load saved analysis for today on mount
   useEffect(()=>{
     loadJSON("ai_analysis:"+today).then(saved=>{
@@ -11961,306 +11837,6 @@ Responde SOLO con este JSON válido: {"respuesta":"2-4 frases respondiendo direc
     </div>
   );
 
-  if(subTab==="constancia") return (
-    <div className="fi">
-
-      {/* ── CONSTANCIA · TU MÍNIMO ── */}
-      {minimos !== null && (
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",textTransform:"uppercase",
-            fontWeight:600,marginBottom:10}}>{isEn?"Your minimum":"Tu mínimo"}</div>
-
-          {minimos.length === 0 || showAddMinimo ? (
-            <div>
-              <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:10}}>
-                {isEn?"Define ONE action so small it's almost impossible to fail. It's not your goal — it's the minimum that guarantees you show up today.":"Define UNA acción tan pequeña que sea casi imposible fallarla. No es tu meta — es el mínimo que te garantiza presentarte hoy."}
-              </div>
-              <input className="field" placeholder={isEn?"Ex: Log breakfast":"Ej: Registrar el desayuno"}
-                value={minimoDraft} onChange={e=>setMinimoDraft(e.target.value)}
-                style={{marginBottom:10}}/>
-              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:14}}>
-                {(isEn
-                  ? ["Log breakfast","Drink water on waking","Write down how I slept",
-                     "Stretch 2 minutes","Walk 5 minutes","Open the app"]
-                  : ["Registrar el desayuno","Tomar agua al despertar","Anotar cómo dormí",
-                     "Estirar 2 minutos","Caminar 5 minutos","Abrir la app"]
-                ).map(ej=>(
-                  <button key={ej} onClick={()=>setMinimoDraft(ej)}
-                    style={{background:minimoDraft===ej?"rgba(212,168,83,0.15)":G.sur,
-                      border:`1px solid ${minimoDraft===ej?G.gold:G.bor}`,
-                      borderRadius:20,padding:"6px 12px",fontSize:11.5,
-                      color:minimoDraft===ej?G.gold:G.sft,cursor:"pointer"}}>
-                    {ej}
-                  </button>
-                ))}
-              </div>
-              <div style={{display:"flex",gap:8}}>
-                {minimos.length>0 && (
-                  <button className="bgh" style={{flex:1}} onClick={()=>{setShowAddMinimo(false);setMinimoDraft("");}}>
-                    {isEn?"Cancel":"Cancelar"}
-                  </button>
-                )}
-                <button className="btn" style={{flex:2}} disabled={!minimoDraft.trim()}
-                  onClick={()=>addMinimoNuevo(minimoDraft)}>
-                  {isEn?"Save my minimum":"Guardar mi mínimo"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              {minimos.map((m,idx)=>{
-                const doneToday = !!m.log[today];
-                const totalDays = Object.values(m.log).filter(Boolean).length;
-                const daysSinceCreated = Math.floor((new Date(today+"T00:00:00") - new Date(m.createdAt+"T00:00:00")) / 86400000);
-                const daysSinceReview = m.lastReviewedAt
-                  ? Math.floor((new Date(today+"T00:00:00") - new Date(m.lastReviewedAt+"T00:00:00")) / 86400000)
-                  : daysSinceCreated;
-                const needsReview = daysSinceCreated >= 7 && daysSinceReview >= 7;
-                const cutoff7 = (()=>{ const d=new Date(); d.setDate(d.getDate()-7); return localDateStr(d); })();
-                const doneLast7 = Object.entries(m.log).filter(([d,v])=>v && d >= cutoff7).length;
-
-                return (
-                  <div key={m.id} style={{marginBottom: idx<minimos.length-1 || needsReview || redefiningId===m.id ? 16 : 0}}>
-                    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:10}}>
-                      <button onClick={()=>toggleMinimoToday(m.id)}
-                        style={{width:44,height:44,borderRadius:"50%",flexShrink:0,
-                          border:`2px solid ${doneToday?G.gold:G.bor}`,
-                          background:doneToday?G.gold:"transparent",
-                          color:doneToday?"#fff":G.mtx,fontSize:18,cursor:"pointer",
-                          display:"flex",alignItems:"center",justifyContent:"center",transition:"all .2s"}}>
-                        {doneToday?"✓":""}
-                      </button>
-                      <div style={{flex:1}}>
-                        <div className="serif" style={{fontSize:15,color:G.crm,fontWeight:500}}>{m.text}</div>
-                        <div style={{fontSize:11,color:G.sft,marginTop:2}}>
-                          {doneToday ? (isEn?"Done today ✓":"Hecho hoy ✓") : (isEn?"Tap the circle when you do it today":"Toca el círculo cuando lo hagas hoy")}
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
-                      paddingTop:10,borderTop:`1px solid ${G.bor}`}}>
-                      <div style={{fontSize:11.5,color:G.sft}}>
-                        {totalDays===0
-                          ? (isEn?"Today could be your first day.":"Hoy puede ser tu primer día.")
-                          : (isEn?`You've been building this for ${totalDays} day${totalDays===1?"":"s"}.`:`Llevas ${totalDays} día${totalDays===1?"":"s"} construyendo esto.`)}
-                      </div>
-                      <div style={{display:"flex",gap:12}}>
-                        <button onClick={()=>{setRedefiningId(m.id);setRedefineDraft(m.text);}}
-                          style={{background:"none",border:"none",color:G.sft,fontSize:11,
-                            textDecoration:"underline",cursor:"pointer"}}>
-                          {isEn?"Change":"Cambiar"}
-                        </button>
-                        <button onClick={()=>deleteMinimo(m.id)}
-                          style={{background:"none",border:"none",color:G.err,fontSize:11,
-                            textDecoration:"underline",cursor:"pointer"}}>
-                          {isEn?"Delete":"Borrar"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {redefiningId===m.id && (
-                      <div style={{marginTop:12,padding:12,background:G.sur,borderRadius:10}}>
-                        <input className="field fsm" value={redefineDraft}
-                          onChange={e=>setRedefineDraft(e.target.value)} style={{marginBottom:8}}/>
-                        <div style={{display:"flex",gap:8}}>
-                          <button className="bgh" style={{flex:1}} onClick={()=>setRedefiningId(null)}>{isEn?"Cancel":"Cancelar"}</button>
-                          <button className="btn" style={{flex:1}} disabled={!redefineDraft.trim()}
-                            onClick={()=>redefineMinimo(m.id, redefineDraft)}>{isEn?"Save":"Guardar"}</button>
-                        </div>
-                      </div>
-                    )}
-
-                    {needsReview && redefiningId!==m.id && (
-                      <div style={{marginTop:12,padding:14,background:G.sur,borderRadius:10}}>
-                        <div style={{fontSize:12.5,color:G.txt,lineHeight:1.5,marginBottom:12}}>
-                          {isEn
-                            ? <>You've had <strong>"{m.text}"</strong> for a week — you marked it{" "}<strong>{doneLast7} of 7 days</strong>. How do we continue?</>
-                            : <>Llevas una semana con <strong>"{m.text}"</strong> — lo marcaste{" "}<strong>{doneLast7} de 7 días</strong>. ¿Cómo seguimos?</>}
-                        </div>
-                        <div style={{display:"flex",flexDirection:"column",gap:6}}>
-                          <button onClick={()=>dismissReview(m.id)} className="bgh" style={{width:"100%"}}>
-                            {isEn?"Keep it the same":"Seguir igual"}
-                          </button>
-                          <button onClick={()=>{setRedefiningId(m.id);setRedefineDraft("");}} className="bgh" style={{width:"100%"}}>
-                            {isEn?"Make it even smaller":"Hacerlo aún más pequeño"}
-                          </button>
-                          <button onClick={()=>{setRedefiningId(m.id);setRedefineDraft("");}} className="bgh" style={{width:"100%"}}>
-                            {isEn?"Try something different":"Probar algo distinto"}
-                          </button>
-                          <button onClick={()=>{dismissReview(m.id);setShowAddMinimo(true);}}
-                            style={{width:"100%",background:G.gold,color:"#fff",border:"none",
-                              borderRadius:10,padding:"9px",fontSize:13,fontWeight:500,cursor:"pointer"}}>
-                            {isEn?"Ready for another micro task":"Listo para otra micro tarea"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              <button onClick={()=>setShowAddMinimo(true)}
-                style={{width:"100%",background:"none",border:`1px dashed ${G.bor}`,borderRadius:10,
-                  padding:"10px",fontSize:12.5,color:G.sft,cursor:"pointer",marginTop:4}}>
-                {isEn?"+ Another minimum":"+ Otro mínimo"}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── RECONEXIÓN ── */}
-      {showReconexion && (
-        <div style={{background:"#FBF3EC",border:"1px solid rgba(198,139,119,0.3)",
-          borderRadius:16,padding:"16px 18px",marginBottom:12}}>
-          <div style={{fontSize:11,color:G.terra,letterSpacing:1,textTransform:"uppercase",
-            fontWeight:600,marginBottom:10}}>{isEn?"Reconnection":"Reconexión"}</div>
-          <div style={{fontSize:13,color:G.txt,lineHeight:1.6,marginBottom:12}}>
-            {reconexionMsg}
-          </div>
-          <button onClick={()=>toggleMinimoToday(minimos[0].id)}
-            style={{width:"100%",background:G.terra,color:"#fff",border:"none",
-              borderRadius:10,padding:"11px",fontSize:13,fontWeight:500,cursor:"pointer"}}>
-            {isEn?"Mark my minimum today":"Marcar mi mínimo hoy"}
-          </button>
-        </div>
-      )}
-
-      {/* ── IDENTIDAD ── */}
-      {minimoText !== null && minimoText !== "" && (
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-            <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",textTransform:"uppercase",
-              fontWeight:600}}>{isEn?"Identity":"Identidad"}</div>
-            {premise?.vision && (
-              <button onClick={()=>onNavigate("healing")} aria-label={isEn?"Edit your Vision":"Editar tu Visión"}
-                style={{background:"none",border:"none",cursor:"pointer",padding:4,display:"flex"}}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={G.sft} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
-              </button>
-            )}
-          </div>
-          {premise?.vision ? (
-            <div>
-              <div style={{fontSize:13,color:G.sft,lineHeight:1.5,marginBottom:10}}>
-                {minimoTotalDays===0
-                  ? (isEn?"Today you start building evidence of who you said you are:":"Hoy empiezas a construir evidencia de quién dijiste que eres:")
-                  : (isEn?`You've been evidence of this for ${minimoTotalDays} day${minimoTotalDays===1?"":"s"}:`:`Llevas ${minimoTotalDays} día${minimoTotalDays===1?"":"s"} siendo evidencia de esto:`)}
-              </div>
-              <div style={{borderLeft:`2px solid ${G.gold}`,paddingLeft:12,marginBottom:14}}>
-                <ClampText text={`"${premise.vision}"`} isEn={isEn} lines={4}
-                  style={{fontFamily:"'Fraunces',serif",fontSize:15,fontStyle:"italic",color:G.crm,lineHeight:1.5}}/>
-              </div>
-              <button onClick={toggleIdentidadToday}
-                style={{width:"100%",background:identidadDoneToday?"rgba(212,168,83,0.15)":G.gold,
-                  color:identidadDoneToday?"#9C7A2E":"#fff",fontWeight:600,
-                  border:identidadDoneToday?`1px solid ${G.gold}`:"none",
-                  borderRadius:10,padding:"12px",fontSize:14,cursor:"pointer"}}>
-                {identidadDoneToday ? (isEn?"Reaffirmed today ✓":"Reafirmado hoy ✓") : (isEn?"Reaffirm today":"Reafirmar hoy")}
-              </button>
-            </div>
-          ) : (
-            <div style={{fontSize:13,color:G.sft,lineHeight:1.55}}>
-              {isEn
-                ? "You haven't written your Vision yet. Every time you check off your minimum, it can be evidence of who you're deciding to be — but first you need to put it into words."
-                : "Todavía no has escrito tu Visión. Cada vez que marques tu mínimo, puede ser evidencia de quién estás decidiendo ser — pero primero hay que ponerlo en palabras."}
-              {" "}<span onClick={()=>onNavigate("healing")} style={{color:G.gold,textDecoration:"underline",cursor:"pointer"}}>
-                {isEn?"Write it in Vision":"Escribirla en Visión"}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── INTENCIONES SI→ENTONCES ── */}
-      {minimoText !== null && minimoText !== "" && intenciones !== null && (
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",textTransform:"uppercase",
-            fontWeight:600,marginBottom:6}}>{isEn?"Intentions":"Intenciones"}</div>
-          <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:14}}>
-            {isEn
-              ? "Decide ahead of time what you'll do when something specific happens — that way your brain doesn't have to decide in the moment, which is when willpower fails most."
-              : "Decide de antemano qué vas a hacer cuando pase algo específico — así tu cerebro no tiene que decidir en el momento, que es cuando más falla la voluntad."}
-          </div>
-
-          {intenciones.map(i=>(
-            <div key={i.id} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",
-              gap:10,padding:"10px 0",borderBottom:`1px solid ${G.bor}`}}>
-              <div style={{fontSize:14,color:G.txt,lineHeight:1.55,flex:1}}>
-                <span style={{color:G.terra,fontWeight:600}}>{isEn?"If":"Si"}</span> {i.trigger}, <span style={{color:G.terra,fontWeight:600}}>{isEn?"then":"entonces"}</span> {i.accion}.
-              </div>
-              <button onClick={()=>removeIntencion(i.id)} aria-label={isEn?"Delete":"Eliminar"}
-                style={{background:"none",border:"none",color:G.mtx,fontSize:16,cursor:"pointer",
-                  padding:2,lineHeight:1,flexShrink:0}}>
-                ×
-              </button>
-            </div>
-          ))}
-
-          <div style={{marginTop:intenciones.length?14:0}}>
-            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8,flexWrap:"wrap"}}>
-              <span style={{fontSize:14,color:G.terra,fontWeight:600}}>{isEn?"If":"Si"}</span>
-              <input className="field fsm" placeholder={isEn?"it's 9am and I haven't had breakfast":"son las 9am y no he desayunado"}
-                value={nuevoTrigger} onChange={e=>setNuevoTrigger(e.target.value)}
-                style={{flex:1,minWidth:140}}/>
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:12,flexWrap:"wrap"}}>
-              <span style={{fontSize:14,color:G.terra,fontWeight:600}}>{isEn?"then":"entonces"}</span>
-              <input className="field fsm" placeholder={isEn?"I open Fundamental before leaving":"abro Fundamental antes de salir"}
-                value={nuevaAccion} onChange={e=>setNuevaAccion(e.target.value)}
-                style={{flex:1,minWidth:140}}/>
-            </div>
-            <button className="btn" style={{width:"100%"}} disabled={!nuevoTrigger.trim()||!nuevaAccion.trim()}
-              onClick={addIntencion}>
-              {isEn?"+ Add intention":"+ Agregar intención"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── ANCLA DE PLACER ── */}
-      {minimoText !== null && minimoText !== "" && anclaText !== null && (
-        <div className="card" style={{marginBottom:12}}>
-          <div style={{fontSize:11,color:G.terra,letterSpacing:"0.12em",textTransform:"uppercase",
-            fontWeight:600,marginBottom:10}}>{isEn?"Your pleasure anchor":"Tu ancla de placer"}</div>
-
-          {anclaText === "" || editingAncla ? (
-            <div>
-              <div style={{fontSize:13,color:G.sft,lineHeight:1.55,marginBottom:10}}>
-                {isEn
-                  ? "What do you enjoy that you can tie exclusively to your daily minimum? Ex: a podcast you only listen to while doing it. That makes your brain start associating the habit"
-                  : "¿Qué disfrutas que puedas atar solo a tu mínimo diario? Ej: un podcast que solo escuchas mientras lo haces. Eso hace que tu cerebro empiece a asociar el hábito"}
-                {isEn?" with pleasure, not effort.":" con placer, no con esfuerzo."}
-              </div>
-              <input className="field" placeholder={isEn?"Ex: I only listen to my podcast while logging":"Ej: Solo escucho mi podcast mientras registro"}
-                value={anclaDraft} onChange={e=>setAnclaDraft(e.target.value)}
-                style={{marginBottom:10}}/>
-              <div style={{display:"flex",gap:8}}>
-                {editingAncla && (
-                  <button className="bgh" style={{flex:1}} onClick={()=>{setEditingAncla(false);setAnclaDraft(anclaText);}}>
-                    {isEn?"Cancel":"Cancelar"}
-                  </button>
-                )}
-                <button className="btn" style={{flex:2}} disabled={!anclaDraft.trim()} onClick={saveAncla}>
-                  {isEn?"Save":"Guardar"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <div style={{fontSize:13,color:G.txt,lineHeight:1.6}}>{anclaText}</div>
-              <div style={{display:"flex",justifyContent:"flex-end",marginTop:10,
-                paddingTop:10,borderTop:`1px solid ${G.bor}`}}>
-                <button onClick={()=>setEditingAncla(true)}
-                  style={{background:"none",border:"none",color:G.sft,fontSize:11,
-                    textDecoration:"underline",cursor:"pointer"}}>
-                  {isEn?"Change":"Cambiar"}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className="fi">
@@ -23250,6 +22826,7 @@ function RoutineDay({r, store, workoutLog, isEn, onBack, onEdit}) {
         <div style={{fontSize:16,fontWeight:500,color:i.done?G.sft:G.crm,textDecoration:i.done?"line-through":"none"}}>{s.name}{s.opt&&<span style={{fontSize:13,fontWeight:400,color:G.sft,display:"inline-block",marginLeft:6}}>{isEn?"optional":"opcional"}</span>}</div>
         {s.note&&<div style={{fontSize:14,color:G.sft,lineHeight:1.45,marginTop:2}}>{s.note}</div>}
         {(i.why||i.tag)&&<div style={{fontSize:13,color:col.t,fontWeight:600,marginTop:4}}>{i.why||i.tag}</div>}
+        {!i.done&&i.due&&s.pb?.si&&s.pb?.en&&<div style={{fontSize:14,color:col.t,background:col.l,borderRadius:10,padding:"7px 11px",lineHeight:1.45,marginTop:7}}><b style={{fontWeight:600}}>{isEn?"If":"Si"}</b> {s.pb.si}, <b style={{fontWeight:600}}>{isEn?"then":"entonces"}</b> {s.pb.en}.</div>}
         {clash&&<div role="status" style={{fontSize:14,color:G.err,lineHeight:1.45,marginTop:4}}>{isEn?`You already did "${clash.name}" today. Better on another day.`:`Hoy ya hiciste "${clash.name}". Mejor otro día.`}</div>}
       </div></div>);
   };
@@ -23355,6 +22932,7 @@ function RoutineStepSheet({r, step, isNew, isEn, onSave, onDelete, onClose}) {
       {r.toggle&&<><span style={rtLbl}>{r.toggle.label}</span><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{[[undefined,isEn?"Always":"Siempre"],["on",isEn?"Only if yes":"Solo si es sí"],["off",isEn?"Only if no":"Solo si es no"]].map(([c,l])=><button key={l} aria-pressed={s.cond===c} style={rtChip(s.cond===c)} onClick={()=>up({cond:c})}>{l}</button>)}</div></>}
       {(r.sections||[]).length>1&&<><label style={rtLbl} htmlFor="rts">{isEn?"Section":"Parte de la rutina"}</label><select id="rts" className="sel" style={{fontSize:16}} value={s.s} onChange={e=>up({s:e.target.value})}>{r.sections.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></>}
       {s.type==="check"&&<label style={{display:"flex",alignItems:"center",gap:10,fontSize:15,color:G.crm,marginTop:14,minHeight:44}}><input type="checkbox" checked={!!s.opt} onChange={e=>up({opt:e.target.checked})} style={{width:20,height:20,accentColor:rtCol("base").c}}/>{isEn?"Optional: it doesn't count in my progress":"Opcional: no cuenta en mi avance"}</label>}
+      {s.type==="check"&&<><span style={rtLbl}>{isEn?"My backup plan (optional)":"Mi plan B (opcional)"}</span><PlanBFields isEn={isEn} si={s.pb?.si||""} en={s.pb?.en||""} onSi={x=>up({pb:{...(s.pb||{}),si:x}})} onEn={x=>up({pb:{...(s.pb||{}),en:x}})}/></>}
       <button aria-expanded={dates} onClick={()=>setDates(!dates)} style={{background:"none",border:"none",color:rtCol("base").c,fontWeight:600,fontSize:15,padding:"12px 0",cursor:"pointer"}}>{isEn?"Dates and pauses":"Fechas y pausas"} {dates?"−":"+"}</button>
       {dates&&<div style={{background:"#fff",borderRadius:14,padding:"6px 14px"}}>
         <RtDate isEn={isEn} label={isEn?"Starts":"Empieza"} value={s.from} onSet={x=>up({from:x})}/><RtDate isEn={isEn} label={isEn?"Ends":"Termina"} value={s.to} onSet={x=>up({to:x})}/>
@@ -23362,7 +22940,7 @@ function RoutineStepSheet({r, step, isNew, isEn, onSave, onDelete, onClose}) {
         {s.from&&s.to&&<label style={{display:"flex",alignItems:"center",gap:10,fontSize:15,color:G.crm,minHeight:44}}><input type="checkbox" checked={!!s.count} onChange={e=>up({count:e.target.checked})} style={{width:20,height:20,accentColor:rtCol("base").c}}/>{isEn?"Count the days (Day 3 of 30)":"Contar los días (Día 3 de 30)"}</label>}
       </div>}
       {s.type==="check"&&(r.steps||[]).filter(x=>x.id!==s.id&&(x.type||"check")==="check").length>0&&<><label style={rtLbl} htmlFor="rta">{isEn?"Never on the same day as":"Nunca el mismo día que"}</label><select id="rta" className="sel" style={{fontSize:16}} value={s.avoid||""} onChange={e=>up({avoid:e.target.value||undefined})}><option value="">{isEn?"No restriction":"Sin restricción"}</option>{r.steps.filter(x=>x.id!==s.id&&(x.type||"check")==="check").map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></>}
-      <button className="btn bw" style={{background:rtCol("base").c,marginTop:22,fontSize:16}} disabled={bad} onClick={()=>{const o={...s,name:s.name.trim(),opts:s.type==="scale"?opts:undefined};if(s.type!=="check"){delete o.opt;delete o.avoid;}onSave(o);}}>{isEn?"Done":"Listo"}</button>
+      <button className="btn bw" style={{background:rtCol("base").c,marginTop:22,fontSize:16}} disabled={bad} onClick={()=>{const o={...s,name:s.name.trim(),opts:s.type==="scale"?opts:undefined};if(s.type!=="check"){delete o.opt;delete o.avoid;}const a=(o.pb?.si||"").trim(),b=(o.pb?.en||"").trim();if(s.type==="check"&&a&&b)o.pb={si:a,en:b};else delete o.pb;onSave(o);}}>{isEn?"Done":"Listo"}</button>
       <div style={{display:"flex",justifyContent:"space-between",marginTop:6}}>
         <button onClick={onClose} style={{background:"none",border:"none",padding:"12px 4px",fontSize:15,color:G.sft,cursor:"pointer"}}>{isEn?"Cancel":"Cancelar"}</button>
         {!isNew&&<button onClick={onDelete} style={{background:"none",border:"none",padding:"12px 4px",fontSize:15,color:G.err,cursor:"pointer"}}>{isEn?"Delete step":"Eliminar paso"}</button>}
@@ -23428,8 +23006,57 @@ function RoutineEditor({initial, isEn, onSave, onCancel, onDelete}) {
     </div>);
 }
 
-function RutinasScreen({store, workoutLog, isEn, showToast, minimo}) {
-  const [tab,setTab]=useState("rutinas");
+// ─── Arriba de Rutinas: quién estoy siendo, mi mínimo y mis planes B ───
+function MinimoBlock({premise, isEn, onNavigate}) {
+  const t=(es,en)=>isEn?en:es, today=localDateStr(), col=rtCol("mente"), gold="#96690F";
+  const [list,setList]=useState(null), [plans,setPlans]=useState([]), [edit,setEdit]=useState(false), [draft,setDraft]=useState(""), [open,setOpen]=useState(false), [si,setSi]=useState(""), [en,setEn]=useState("");
+  useEffect(()=>{ let dead=false; (async()=>{
+    let l=await loadJSON("constancia_minimos");
+    if(!l){ const m=await loadJSON("constancia_minimo"), g=await loadJSON("constancia_minimo_log"); l=m?.text?[{id:1,text:m.text,createdAt:m.createdAt||today,log:g||{},lastReviewedAt:null}]:[]; if(l.length) await save("constancia_minimos",l); }
+    const p=await loadJSON("constancia_intenciones"); if(!dead){ setList(l); setPlans(p||[]); }
+  })(); return ()=>{dead=true;}; },[]);
+  const putL=l=>{ setList(l); save("constancia_minimos",l); }, putP=p=>{ setPlans(p); save("constancia_intenciones",p); };
+  const add=()=>{ const x=draft.trim(); if(!x) return; putL([...list,{id:Date.now(),text:x,createdAt:today,log:{},lastReviewedAt:null}]); setDraft(""); setEdit(false); };
+  const lnk={background:"none",border:"none",padding:"8px 0",fontSize:15,fontWeight:600,color:G.terra,fontFamily:"inherit",cursor:"pointer"}, days=m=>Object.keys(m.log||{}).filter(d=>m.log[d]);
+  if(!list) return null;
+  const adding=edit||!list.length, ex=isEn?["Drink water on waking","Walk 5 minutes","Stretch 2 minutes"]:["Tomar agua al despertar","Caminar 5 minutos","Estirar 2 minutos"];
+  return <div style={{marginBottom:20}}>
+    {premise?.vision ? <div style={{borderLeft:`3px solid ${G.gold}`,paddingLeft:15,margin:"4px 0 18px"}}>
+      <div style={{fontSize:14,color:G.sft,marginBottom:4}}>{t("Quién estoy siendo","Who I'm being")}</div>
+      <ClampText text={premise.vision} isEn={isEn} lines={3} style={{fontFamily:"'Fraunces',serif",fontSize:19,fontStyle:"italic",color:G.crm,lineHeight:1.45}}/></div>
+      : <button onClick={()=>onNavigate("healing")} style={{...lnk,display:"block",textAlign:"left",marginBottom:8}}>{t("Escribe quién estás siendo, en Visión ›","Write who you're being, in Vision ›")}</button>}
+    <div className="card" style={{marginBottom:0,padding:"14px 18px 8px"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10}}>
+        <h2 className="serif" style={{fontSize:19,fontWeight:500,color:G.crm,margin:0}}>{t("Si hoy solo puedo una cosa","If I can only do one thing today")}</h2>
+        {list.length>0&&<button onClick={()=>{setEdit(!edit);setDraft("");}} style={{...lnk,padding:"4px 0",fontWeight:500,color:G.sft}}>{edit?t("Listo","Done"):t("Editar","Edit")}</button>}</div>
+      {list.map(m=>{ const on=!!m.log?.[today], d=days(m), last=d.sort().slice(-1)[0], gap=last&&!on?RT.diff(last,today):0;
+        return edit ? <div key={m.id} style={{display:"flex",gap:8,alignItems:"center",padding:"8px 0"}}>
+          <input className="field" aria-label={t("Mi mínimo","My minimum")} defaultValue={m.text} style={{fontSize:16,margin:0}} onBlur={e=>{ const x=e.target.value.trim(); if(x&&x!==m.text) putL(list.map(o=>o.id===m.id?{...o,text:x}:o)); }}/>
+          <button aria-label={t("Borrar ","Delete ")+m.text} onClick={()=>{ if(window.confirm(t("¿Borrar este mínimo? Se pierde su historial.","Delete this minimum? You'll lose its history."))) putL(list.filter(o=>o.id!==m.id)); }} style={{width:44,height:44,flexShrink:0,background:"none",border:"none",fontSize:20,color:G.sft,cursor:"pointer"}}>×</button></div>
+        : <div key={m.id} style={{display:"flex",gap:10,alignItems:"flex-start",padding:"13px 0 8px"}}>
+          <RtCheck on={on} col={{c:gold}} label={m.text} onClick={()=>{ const log={...m.log}; if(on) delete log[today]; else log[today]=true; putL(list.map(o=>o.id===m.id?{...o,log}:o)); }}/>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:17,fontWeight:500,color:G.crm,lineHeight:1.4}}>{m.text}</div>
+            <div style={{fontSize:14,color:G.sft,marginTop:2,lineHeight:1.45}}>{on?t(`Hecho hoy. Van ${d.length} ${d.length===1?"día":"días"}.`,`Done today. ${d.length} ${d.length===1?"day":"days"} so far.`):gap>=2?t("Pasaron unos días, y no pasa nada. Hoy es buen día para retomar.","A few days went by, and that's okay. Today is a good day to pick it back up."):d.length?t(`Van ${d.length} ${d.length===1?"día":"días"}.`,`${d.length} ${d.length===1?"day":"days"} so far.`):t("Hoy puede ser tu primer día.","Today could be your first day.")}</div></div></div>; })}
+      {adding&&<div style={{padding:"6px 0 8px"}}>
+        {!list.length&&<p style={{fontSize:15,color:G.sft,lineHeight:1.5,margin:"2px 0 10px"}}>{t("Una acción tan pequeña que la puedas hacer incluso en un día pesado.","An action so small you can do it even on a heavy day.")}</p>}
+        <input className="field" aria-label={t("Nuevo mínimo","New minimum")} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={list.length?t("Agregar otro","Add another"):ex[0]} style={{fontSize:16,margin:0}}/>
+        {!list.length&&<div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:10}}>{ex.map(x=><button key={x} onClick={()=>setDraft(x)} style={rtChip(draft===x)}>{x}</button>)}</div>}
+        {draft.trim()&&<button className="btn" onClick={add} style={{marginTop:10,fontSize:16}}>{t("Guardar","Save")}</button>}</div>}
+      <button aria-expanded={open} onClick={()=>setOpen(!open)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",background:"none",border:"none",borderTop:`1px solid ${G.bor}`,marginTop:6,padding:"12px 0 8px",fontSize:15,color:G.crm,fontFamily:"inherit",cursor:"pointer"}}><span>{t("Mis planes B","My backup plans")}{plans.length>0&&` (${plans.length})`}</span><span aria-hidden="true" style={{color:G.sft,fontSize:18}}>{open?"−":"+"}</span></button>
+      {open&&<div style={{paddingBottom:10}}>
+        <p style={{fontSize:15,color:G.sft,lineHeight:1.5,margin:"0 0 8px"}}>{t("Decide antes qué vas a hacer si algo se atraviesa. También puedes ponerle uno a cada paso de tus rutinas, al editarlo.","Decide ahead what you'll do if something gets in the way. You can also give one to each step of your routines when you edit it.")}</p>
+        {plans.map(i=><div key={i.id} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"8px 0",borderTop:`1px solid ${G.bor}`}}><div style={{flex:1,fontSize:16,lineHeight:1.5,color:G.crm}}><b style={{fontWeight:600,color:col.t}}>{t("Si","If")}</b> {i.trigger}, <b style={{fontWeight:600,color:col.t}}>{t("entonces","then")}</b> {i.accion}.</div>
+          <button aria-label={t("Borrar este plan","Delete this plan")} onClick={()=>putP(plans.filter(x=>x.id!==i.id))} style={{width:40,height:36,background:"none",border:"none",fontSize:19,color:G.sft,cursor:"pointer"}}>×</button></div>)}
+        <PlanBFields isEn={isEn} si={si} en={en} onSi={setSi} onEn={setEn}/>
+        {si.trim()&&en.trim()&&<button className="btn" style={{marginTop:10,fontSize:16}} onClick={()=>{ putP([...plans,{id:Date.now(),trigger:si.trim(),accion:en.trim()}]); setSi(""); setEn(""); }}>{t("Guardar plan B","Save backup plan")}</button>}</div>}
+    </div></div>;
+}
+function PlanBFields({isEn, si, en, onSi, onEn}) {
+  const row=(l,v,f,ph)=><div style={{display:"flex",alignItems:"center",gap:10,marginTop:8}}><span style={{fontSize:16,fontWeight:600,color:rtCol("mente").t,width:74,flexShrink:0}}>{l}</span><input className="field" aria-label={l} style={{fontSize:16,margin:0,minWidth:0}} value={v} onChange={e=>f(e.target.value)} placeholder={ph}/></div>;
+  return <>{row(isEn?"If":"Si",si,onSi,isEn?"it rains":"llueve")}{row(isEn?"then":"entonces",en,onEn,isEn?"I do 15 minutes at home":"hago 15 minutos en casa")}</>;
+}
+
+function RutinasScreen({store, workoutLog, isEn, showToast, premise, onNavigate}) {
   const [open,setOpen]=useState(null), [edit,setEdit]=useState(null), k=localDateStr();
   const top=()=>window.scrollTo(0,0);
   const cur=open&&store.list.find(r=>r.id===open);
@@ -23437,17 +23064,11 @@ function RutinasScreen({store, workoutLog, isEn, showToast, minimo}) {
     onSave={r=>{store.putRoutine(r);setEdit(null);setOpen(r.id);top();showToast(isEn?"Routine saved":"Rutina guardada");}}
     onDelete={()=>{store.putRoutine({...edit,del:true});setEdit(null);setOpen(null);top();showToast(isEn?"Routine deleted":"Rutina eliminada");}}/>;
   if(cur) return <RoutineDay key={cur.id} r={cur} store={store} workoutLog={workoutLog} isEn={isEn} onBack={()=>{setOpen(null);top();}} onEdit={()=>{setEdit(cur);top();}}/>;
-  const head=<React.Fragment>
-      <div className="serif" style={{fontSize:22,fontWeight:500,color:G.crm,marginBottom:4}}>{isEn?"Routines":"Rutinas"}</div>
-      <div className="stab" style={{margin:"0 -20px 16px",paddingLeft:20}}>
-        {(isEn?[["rutinas","My routines"],["minimo","My minimum"]]:[["rutinas","Mis rutinas"],["minimo","Mi mínimo"]]).map(([v,l])=>
-          <button key={v} className={tab===v?"on":""} onClick={()=>setTab(v)}>{l}</button>)}
-      </div>
-  </React.Fragment>;
-  if(tab==="minimo") return <div className="fi">{head}{minimo}</div>;
   return (
     <div className="fi">
-      {head}
+      <h1 className="serif" style={{fontSize:26,fontWeight:500,color:G.crm,margin:"0 0 14px"}}>{isEn?"Routines":"Rutinas"}</h1>
+      <MinimoBlock premise={premise} isEn={isEn} onNavigate={onNavigate}/>
+      <h2 className="serif" style={{fontSize:21,fontWeight:500,color:G.crm,margin:"0 0 2px"}}>{isEn?"My routines":"Mis rutinas"}</h2>
       <div style={{fontSize:15,color:G.sft,marginBottom:18,lineHeight:1.5}}>{store.list.length?(isEn?"Each one shows only what's due today.":"Cada una te muestra solo lo que toca hoy."):(isEn?"Build a routine for whatever you want to look after: skin, reading, writing at night. Start with two or three steps.":"Arma una rutina para lo que quieras cuidar: la piel, leer, escribir en la noche. Empieza con dos o tres pasos.")}</div>
       {store.list.map(r=>{const d=RT.day(r,k,store.rec(r.id),workoutLog,isEn), all=d.total>0&&d.ok>=d.total;
         return <button key={r.id} onClick={()=>{setOpen(r.id);top();}} className="card" style={{width:"100%",textAlign:"left",display:"flex",gap:14,alignItems:"center",cursor:"pointer"}}>
@@ -24357,7 +23978,7 @@ function App() {
 
       {/* Content */}
       <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 90px"}}>
-        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast} minimo={<BitacoraScreen soloMinimo profile={profile} meals={meals} gymDay={gymDay} workoutLog={workoutLog} sleepLog={sleepLog} onNavigate={navigateTo} anthropicKey={anthropicKey} bitacoraLog={bitacoraLog} onBitacoraUpdate={(bl)=>setBitacoraLog(bl)} premise={premise}/>}/></HistorialErrorBoundary>}
+        {screen==="rutinas"&&<HistorialErrorBoundary><RutinasScreen key={rutinasTap} store={routines} workoutLog={workoutLog} isEn={isEn} showToast={showToast} premise={premise} onNavigate={navigateTo}/></HistorialErrorBoundary>}
         {screen==="home"&&<HomeScreen onBitacoraUpdate={setBitacoraLog} routines={routines} profile={profile} setProfile={setProfile} saveData={save} syncToSupabase={syncToSupabase} authUser={authUser} showToast={showToast} meals={meals} gymDay={gymDay} streak={streak} onNavigate={navigateTo} healingLog={healingLog} premise={premise} workoutLog={workoutLog} sleepLog={sleepLog} bitacoraLog={bitacoraLog} activeLab={activeLab} labCompletions={labCompletions} nightMode={nightMode} anthropicKey={anthropicKey} onMarkLabAction={async(done)=>{
   if(!activeLab) return;
   const today = (()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
